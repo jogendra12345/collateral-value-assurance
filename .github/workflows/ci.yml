@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+jobs:
+  spec-check:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'no-spec-change') }}
+    runs-on: ubuntu-latest
+    env:
+      # Folders that hold code (CVA-SPEC.md §8.6). Change per project.
+      CODE_PATHS: '^(backend/|frontend/|sim_external/|synthetic/)'
+      # Files that count as a spec change. Change per project.
+      SPEC_PATHS: '^(specs/|docs/changes/|CVA-SPEC\.md$)'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Code changes must come with a spec change
+        run: |
+          changed=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          echo "Changed files:"; echo "$changed"
+          if echo "$changed" | grep -qE "$CODE_PATHS" && ! echo "$changed" | grep -qE "$SPEC_PATHS"; then
+            echo "::error::Code changed but no spec changed. Use /change, or label the PR no-spec-change."
+            exit 1
+          fi
+          echo "Spec check passed."
