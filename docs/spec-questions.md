@@ -6,7 +6,8 @@ Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new q
 
 | # | Question | Raised by | Date | Affects |
 |---|---|---|---|---|
-| — | None | | | |
+| Q-1 | A report comparable's area basis differs from the feed's basis for the subject type (e.g. a BUA-basis comparable for a `residence` benchmarked on plot basis). Is it excluded from BM-03 and BM-04, and does it count as unverified for BM-02? | ADR-0012 | 18 Dec 2026 | FR-4-6, FR-4-7, FR-4-8, DP12 |
+| Q-2 | SEC-23: `/audit/verify` checks the chain against an anchor file "supplied from outside the database", but the route is a `GET`. Is the anchor file exported to object storage enough, or must the auditor upload a file (a new route)? | ADR-0014 | 18 Dec 2026 | SEC-23, SEC-24, TST-22, §4.1 |
 
 ## Decided
 
