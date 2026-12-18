@@ -21,6 +21,6 @@ Do not start building. Only change docs/plan/estimates.csv.
    - 1 or 2: predicted range = their lowest x 0.7 to their highest x 1.5, labelled LOW DATA.
    - none: write "no history yet" and leave the range empty.
    Do not give your own minute estimate.
-4. Get the current time by running a shell command (for example: date). Use it as the start time.
-5. Append one row: next ID (F-001, F-002 ...), feature, size, number of tasks, risk (yes/no), new (yes/no), predicted_low, predicted_high, start. In notes, write the task list separated by " | ". Leave end, actual_min and in_range empty.
+4. Get the current time by running a shell command (for example: date). Use it as the start time. Get my initials by running `git config user.initials`; if it is empty, STOP and ask me to set it (`git config user.initials XX`).
+5. Append one row: next ID for my initials (F-<initials>-001, F-<initials>-002 ..., one after the highest existing F-<initials>- row), person (my initials), feature, size, number of tasks, risk (yes/no), new (yes/no), predicted_low, predicted_high, start. In notes, write the task list separated by " | ". Leave end, actual_min and in_range empty.
 6. Show me the row and STOP.

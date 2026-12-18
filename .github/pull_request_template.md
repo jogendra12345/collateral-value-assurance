@@ -1,6 +1,6 @@
 ## Change
-CHG: CHG-<NNN>
-Estimate: F-<NNN>
+CHG: CHG-<initials>-<NNN>
+Estimate: F-<initials>-<NNN>
 Requirement IDs: <FR-x-y, AC-x-y, ...>
 ADR (if any): ADR-<NNNN>
 
