@@ -578,7 +578,7 @@ Pure domain functions. Tolerance `recalc_tolerance_pct` (default 0.5%). **Recalc
 | FR-4-1 | Peer set: `market_transaction` rows with the same district, type and area basis, and `period_end` within `lookback_months` (12) before the valuation date | MUST |
 | FR-4-2 | Sparse fallback: if n < 10, widen to 24 months, then to municipality. Confidence: high (n ≥ 30), medium (10–29), low (< 10 or any fallback used) | MUST |
 | FR-4-3 | Subject comparable rate = market value ÷ subject area on the feed's basis for that type. If that area is missing, the benchmark tab shows the message **"Not comparable on feed basis"** (a message, not a finding) and no BM-01 is raised | MUST |
-| FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median | MUST |
+| FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median. All percentiles in this spec use linear interpolation (as Excel `PERCENTILE.INC`); a property's percentile among its peers is the mid-rank: (peers below + ½ × peers equal) ÷ n × 100 (D-13, D-14) | MUST |
 | FR-4-5 | Bands (configurable), applied to the deviation **in either direction**: ≤ 10% none · 10–20% amber · > 20% red → **BM-01**. The finding states whether the value is above or below the median | MUST |
 | FR-4-6 | Comparable verification: by `source_reference` if one is quoted; otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber** | MUST |
 | FR-4-7 | Selective comparables: all comparables ≥ P75 **or** mean comparable percentile ≥ 80 → **BM-03 red** | MUST |
@@ -602,7 +602,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 | ID | Metric / feature | Pri |
 |---|---|---|
 | FR-6-1 | Volume; share of portfolio value | MUST |
-| FR-6-2 | Mean signed deviation vs peer median (applicable types, aligned basis), with a 90% bootstrap confidence interval | MUST |
+| FR-6-2 | Mean signed deviation vs peer median (applicable types, aligned basis), with a 90% bootstrap confidence interval: 10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means (FR-4-4 method); deviations held at 4 decimal places of a percent; seed derived from the configured base seed (default 7319) and the firm ID (D-15, D-16) | MUST |
 | FR-6-3 | % of valuations > +10% vs median | MUST |
 | FR-6-4 | Mean second-valuation variance | MUST |
 | FR-6-5 | Defect rate: red findings per uploaded report, and `historic_defect_count` for imported history, shown separately | MUST |
@@ -1041,6 +1041,10 @@ After each change: `check` and `golden` (and `security` for security-relevant ch
 | D-10 | Data-access rule | **Role-based with object-level checks; user from the session** (SEC-17). Recorded in `stack.md` |
 | D-11 | Do BM-01 and VR-01 flag values below the market? | **Yes, both directions, same bands; the finding states the direction** (FR-4-5, FR-5-1) |
 | D-12 | How is an uploaded report's valuation treated? | **Status `uploaded`: checked and flagged, but never the official `current` value in this version. "Previous" = the `current` valuation; GV-01 counts the uploaded report plus the firm's earlier run; on the scorecard it counts only for the defect rate. Ingestion never changes it** (§9, FR-1-10, FR-5-1, FR-6-11, M6, FR-AD-8) |
+| D-13 | How are percentiles (P1–P99, median) calculated? | **Linear interpolation between the two nearest values, as in Excel `PERCENTILE.INC`**; one method for every percentile in the spec (FR-4-4, FR-4-7, FR-8-4, FR-11-3) |
+| D-14 | How is a property's position (percentile) among its peers calculated? | **Mid-rank: (peers below + half the peers equal) ÷ n × 100**; rounded only for display (FR-4-4, FR-4-7) |
+| D-15 | Bootstrap settings for the scorecard's 90% interval | **10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means, using the D-13 method; deviations held at 4 decimal places of a percent** (FR-6-2, FR-6-8) |
+| D-16 | Bootstrap seed | **Configured base seed (default 7319); each firm's seed is derived from the base seed and the firm ID, so one firm's result changes only when its own data changes** (FR-6-2, FR-6-8, TST-7) |
 
 ### 23.2 Items to verify
 | # | Item | Owner | Default until answered |
