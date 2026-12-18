@@ -18,8 +18,8 @@ Do not change any code or tests. Only the Review section of the change record ma
    3 Readability: clear names, short functions
    4 Duplication: no copied logic
    5 Error paths: failures are handled, not ignored
-   6 Data access: every query is limited to the signed-in user's data
-   7 Hard-coded values: limits and URLs are in the constants location
+   6 Data access: every route checks role and record access per SPEC §4.1 / SEC-17; the user comes from the session
+   7 Hard-coded values: limits, thresholds and URLs come from configuration (SPEC DP4)
    8 Leftovers: no commented-out code, debug output or unlinked TODOs
    9 New dependencies: each has a reason in the change record
    10 Test quality: the tests would fail if the feature broke

@@ -1,0 +1,34 @@
+Spec questions
+
+Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new questions to Open and stops until they are answered (CLAUDE.md). Once answered, a question moves to Decided and the spec is updated through /change.
+
+Open
+#	Question	Raised by	Date	Affects
+—	None			
+Decided
+
+Decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1). Recorded in SPEC §23.1.
+
+#	Question	Decision
+D-1	Can reviewers accept or override findings in this version?	No. Findings are view-only; accept/override comes with the review workflow (Later)
+D-2	How does a reviewer confirm a value whose citation failed?	No confirm action in this version. The value is shown with a warning and page link and excluded from calculations; dependent checks show "Not checked — input needs confirmation" and never count as passed (FR-1-7, §12.10)
+D-3	Which date is "today" for CK-08?	Fixed 1 Dec 2026 in demo and test configuration; real date in real use. CK-08 counts age from the valuation date (FR-2-6)
+D-4	Dual-valuation threshold values	QAR 20,000,000 and 12 months, as labelled placeholders in configuration, to be set by bank policy (FR-6-13)
+D-5	IDs for "method not recognised" and "not comparable on feed basis"	CK-34 info finding; benchmark-tab message, not a finding (FR-1-12, FR-4-3)
+D-6	Firm on panel at report date	On panel if report date ≤ panel expiry date; the current on_panel flag is not used for history (CK-10)
+D-7	Who sees the valuer scorecard?	HEAD_VALUATION and AUDITOR (read-only); not CREDIT_RISK (§4)
+D-8	Where does the borrower-group concentration list appear?	Scorecard only (FR-6-12)
+D-9	Money format	Exact decimal, 2 places, QAR; never floating point (§9). Recorded in stack.md through the database ADR
+D-10	Data-access rule	Role-based with object-level checks; user from the session (SEC-17). Recorded in stack.md
+D-11	Do BM-01 and VR-01 flag values below the market?	Yes, both directions, same bands; the finding states the direction (FR-4-5, FR-5-1)
+D-12	How is an uploaded report's valuation treated?	Status uploaded: checked and flagged, but never the official current value in this version. "Previous" = the current valuation; GV-01 counts the uploaded report plus the firm's earlier run; on the scorecard it counts only for the defect rate. Ingestion never changes it (§9, FR-1-10, FR-5-1, FR-6-11, M6, FR-AD-8)
+Items to verify (tracked in SPEC §23.2)
+#	Item	Owner	Default until answered
+V-1	Real MoJ weekly bulletin format: file type, columns, area unit, area basis, per-row date	Tech lead	Configuration assumptions, documented in docs/data-sources.md
+V-2	District → municipality mapping; MoJ category labels	Tech lead	Mapping files marked [ASSUMPTION — VERIFY]
+V-3	The bank's own review checklist; whether it requires restricted-marketing and reinstatement values	Parth (client)	Starter checklist; CK-32/33 disabled
+V-4	The LLM the bank runs internally and its hosting	Parth (client)	Cloud API on synthetic data + bank-hosted model adapter
+V-5	Report language mix	Parth (client)	English + Arabic OCR (SHOULD)
+V-6	Acceptable variance tolerance bands	Parth (client)	10% / 20%
+V-7	Panel governance policy: rotation limit, group concentration limit, dual-valuation threshold	Parth (client)	Placeholders 3 / 80% / QAR 20,000,000
+V-8	Bank vendor-security requirements (SSO, SIEM, pen-test provider, hosting)	Parth (client)	§7 and §17.14
