@@ -33,12 +33,13 @@ Decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1). Recorded in SPEC §23.1.
 | D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
 | D-18 | How are report comparables on a different area basis from the feed's basis treated? | **BM-02: verified by `source_reference` only; without one, shown as "Not verifiable — different area basis", no finding. BM-03: left out; if no comparables on the feed's basis remain, "Not checked — no comparables on feed basis". BM-04: included (uses dates only)** (FR-4-6, FR-4-7, FR-4-8, DP12) |
 | D-19 | Where does `/audit/verify` get the anchor file? | **The exported anchor file in object storage (outside the database) in this version; an auditor-supplied file from an independent store is [P], with WORM/SIEM anchoring. No new route** (SEC-23, SEC-24, TST-22) |
+| D-20 | How does CVA follow the real MoJ bulletin format? | **Verified 18 Dec 2026 (`docs/data-sources.md`): area unit sqm; each sale identified by transaction + parcel number, and a quoted comparable matches on the transaction number (plus parcel if quoted); registration date stored per sale; partial share sales stored but excluded from the benchmark peer set and the district index by default (configurable). The simulator serves the PDF in the real layout plus JSON/CSV with the same columns; CVA ingests the JSON and keeps the PDF as the source document; reading the PDF itself is a production-adapter (pilot) item. Area basis stays an assumption** (§9, §10.2, §10.3, §10.7, §11.2, FR-SX-5, FR-4-1, FR-4-6, FR-8-4, V-1) |
 
 ## Items to verify (tracked in SPEC §23.2)
 
 | # | Item | Owner | Default until answered |
 |---|---|---|---|
-| V-1 | Real MoJ weekly bulletin format: file type, columns, area unit, **area basis**, per-row date | Tech lead | Configuration assumptions, documented in `docs/data-sources.md` |
+| V-1 | Real MoJ weekly bulletin format: file type, columns, area unit, **area basis**, per-row date | Tech lead | **Verified 18 Dec 2026 (D-20, `docs/data-sources.md`) except area basis**, which stays a configuration assumption |
 | V-2 | District → municipality mapping; MoJ category labels | Tech lead | Mapping files marked [ASSUMPTION — VERIFY] |
 | V-3 | The bank's own review checklist; whether it requires restricted-marketing and reinstatement values | Parth (client) | Starter checklist; CK-32/33 disabled |
 | V-4 | The LLM the bank runs internally and its hosting | Parth (client) | Cloud API on synthetic data + bank-hosted model adapter |

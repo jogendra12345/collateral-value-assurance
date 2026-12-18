@@ -160,6 +160,6 @@ All components are free to use (product-owner constraint). GPL/AGPL software is 
 ## Open items affecting the stack
 - Q-1 and Q-2 were decided as D-18 and D-19.
 - **Values marked [ASSUMPTION — VERIFY] in configuration:**
-  - MoJ area unit and basis per type (V-1)
+  - MoJ area basis per type (V-1); the area unit is verified as sqm (D-20)
   - district and label mappings (V-2)
   - session rotation interval and lockout duration (ADR-0013)
