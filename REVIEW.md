@@ -4,7 +4,7 @@ and the related spec.
 
 ## Important (must be fixed before merge)
 - An entry point without a sign-in or permission check
-- A user or tenant data query not limited by the session's identity
+- A user or tenant data query not limited as the project's access rule in stack.md requires
 - Input not validated on the server side
 - A secret, password or token in code or logs
 - Money stored or calculated as a floating-point decimal
