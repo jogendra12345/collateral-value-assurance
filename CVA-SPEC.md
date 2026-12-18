@@ -634,7 +634,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 ### 12.9 Review workspace viewer
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote, using the stored word positions (FR-1-3). If the quote cannot be located on the page, the page is shown with the message "Quote not located on page" and the quote text. View-only in this version: no accept/override, outcomes or submission | MUST |
+| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote, using the stored word positions (FR-1-3) and the locating rule in D-17. If the quote cannot be located on the page, the page is shown with the message "Quote not located on page" and the quote text. View-only in this version: no accept/override, outcomes or submission | MUST |
 
 ### 12.10 Shared contracts between Feature A and Feature B
 Agree these together before the work splits. They are the only places where the two features touch.
@@ -1045,6 +1045,7 @@ After each change: `check` and `golden` (and `security` for security-relevant ch
 | D-14 | How is a property's position (percentile) among its peers calculated? | **Mid-rank: (peers below + half the peers equal) ÷ n × 100**; rounded only for display (FR-4-4, FR-4-7) |
 | D-15 | Bootstrap settings for the scorecard's 90% interval | **10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means, using the D-13 method; deviations held at 4 decimal places of a percent** (FR-6-2, FR-6-8) |
 | D-16 | Bootstrap seed | **Configured base seed (default 7319); each firm's seed is derived from the base seed and the firm ID, so one firm's result changes only when its own data changes** (FR-6-2, FR-6-8, TST-7) |
+| D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
 
 ### 23.2 Items to verify
 | # | Item | Owner | Default until answered |
