@@ -316,7 +316,7 @@ ADRs for this version (ENG-13): 001 architecture, 002 database, 003 job queue, 0
 | `loan` | ref, source_ref, borrower_ref (synthetic), borrower_group_id, borrower_category (`qatari`, `qatari_company`, `resident`, `resident_company`, `non_resident`), purpose (`residential`, `investment_commercial`, `other_corporate`), origination_value, property_id, outstanding_amount, start_date |
 | `valuation` | property_id, valuer_firm_id, valuer_id, instruction_date, inspection_date, valuation_date, report_date, approach, method, market_value, adopted_rate_sqm, rate_basis, restricted_marketing_value, restricted_marketing_period_days, reinstatement_value, is_second_valuation, status (`current`, `superseded`, `second`, `uploaded`), origin (`collateral_system`, `uploaded_report`), historic_defect_count. **`uploaded`** = a report uploaded into CVA and checked; it is never the bank's official (`current`) value in this version |
 | `report` | valuation_id, object_key, sha256, original_filename_sanitised, page_count, av_status, processing_status, pipeline_version, uploaded_by |
-| `report_page` | report_id, page_no, text, is_ocr, image_object_key |
+| `report_page` | report_id, page_no, text, is_ocr, image_object_key, words (structured: each word's text and its box on the page image, used to highlight quotes, FR-9-1) |
 | `extracted_field` | report_id, field_key, value_raw, value_normalised (structured), page_no, quote, citation_verified, status (`found`, `not_found`) |
 | `comparable` | report_id, source_reference, district_id, property_type, date, area_sqm, area_basis, price, rate_sqm, adjustments (structured), adjusted_rate_sqm, matched_transaction_id, match_status |
 | `finding` | report_id, rule_id, ruleset_version, severity (`red`, `amber`, `info`), title, explanation, page_no, quote, evidence (structured), reviewer_status (`open` in this version), reviewer_reason, reviewed_by, reviewed_at |
@@ -474,7 +474,7 @@ Techniques: scanned page = page rendered to an image and inserted as an image-on
 |---|---|---|
 | FR-1-1 | Upload one or more PDF reports (≤ 50 MB and ≤ 150 pages each) via UI and API. Files are streamed to object storage, never held whole in API memory | MUST |
 | FR-1-2 | The upload security pipeline (SEC-30…35) completes before any parsing | MUST |
-| FR-1-3 | Split the report into pages, store the text of each page and render a page image for the viewer | MUST |
+| FR-1-3 | Split the report into pages, store the text of each page with each word's position on the page image (from the text layer, or from OCR for OCR'd pages), and render a page image for the viewer | MUST |
 | FR-1-4 | Pages with fewer than 50 characters of text are treated as image-only and OCR'd for English and Arabic; `is_ocr = true` | MUST |
 | FR-1-5 | Extract the Table M1-A fields through the LLM port with schema-validated structured output | MUST |
 | FR-1-6 | Extract the comparables table into `comparable` records | MUST |
@@ -634,7 +634,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 ### 12.9 Review workspace viewer
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote. View-only in this version: no accept/override, outcomes or submission | MUST |
+| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote, using the stored word positions (FR-1-3). If the quote cannot be located on the page, the page is shown with the message "Quote not located on page" and the quote text. View-only in this version: no accept/override, outcomes or submission | MUST |
 
 ### 12.10 Shared contracts between Feature A and Feature B
 Agree these together before the work splits. They are the only places where the two features touch.
