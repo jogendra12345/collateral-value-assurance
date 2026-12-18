@@ -26,6 +26,11 @@ Decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1). Recorded in SPEC §23.1.
 | D-10 | Data-access rule | **Role-based with object-level checks; user from the session** (SEC-17). Recorded in `stack.md` |
 | D-11 | Do BM-01 and VR-01 flag values below the market? | **Yes, both directions, same bands; the finding states the direction** (FR-4-5, FR-5-1) |
 | D-12 | How is an uploaded report's valuation treated? | **Status `uploaded`: checked and flagged, but never the official `current` value in this version. "Previous" = the `current` valuation; GV-01 counts the uploaded report plus the firm's earlier run; on the scorecard it counts only for the defect rate. Ingestion never changes it** (§9, FR-1-10, FR-5-1, FR-6-11, M6, FR-AD-8) |
+| D-13 | How are percentiles (P1–P99, median) calculated? | **Linear interpolation between the two nearest values, as in Excel `PERCENTILE.INC`**; one method for every percentile in the spec (FR-4-4, FR-4-7, FR-8-4, FR-11-3) |
+| D-14 | How is a property's position (percentile) among its peers calculated? | **Mid-rank: (peers below + half the peers equal) ÷ n × 100**; rounded only for display (FR-4-4, FR-4-7) |
+| D-15 | Bootstrap settings for the scorecard's 90% interval | **10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means, using the D-13 method; deviations held at 4 decimal places of a percent** (FR-6-2, FR-6-8) |
+| D-16 | Bootstrap seed | **Configured base seed (default 7319); each firm's seed is derived from the base seed and the firm ID, so one firm's result changes only when its own data changes** (FR-6-2, FR-6-8, TST-7) |
+| D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
 
 ## Items to verify (tracked in SPEC §23.2)
 

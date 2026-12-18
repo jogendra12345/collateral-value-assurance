@@ -316,7 +316,7 @@ ADRs for this version (ENG-13): 001 architecture, 002 database, 003 job queue, 0
 | `loan` | ref, source_ref, borrower_ref (synthetic), borrower_group_id, borrower_category (`qatari`, `qatari_company`, `resident`, `resident_company`, `non_resident`), purpose (`residential`, `investment_commercial`, `other_corporate`), origination_value, property_id, outstanding_amount, start_date |
 | `valuation` | property_id, valuer_firm_id, valuer_id, instruction_date, inspection_date, valuation_date, report_date, approach, method, market_value, adopted_rate_sqm, rate_basis, restricted_marketing_value, restricted_marketing_period_days, reinstatement_value, is_second_valuation, status (`current`, `superseded`, `second`, `uploaded`), origin (`collateral_system`, `uploaded_report`), historic_defect_count. **`uploaded`** = a report uploaded into CVA and checked; it is never the bank's official (`current`) value in this version |
 | `report` | valuation_id, object_key, sha256, original_filename_sanitised, page_count, av_status, processing_status, pipeline_version, uploaded_by |
-| `report_page` | report_id, page_no, text, is_ocr, image_object_key |
+| `report_page` | report_id, page_no, text, is_ocr, image_object_key, words (structured: each word's text and its box on the page image, used to highlight quotes, FR-9-1) |
 | `extracted_field` | report_id, field_key, value_raw, value_normalised (structured), page_no, quote, citation_verified, status (`found`, `not_found`) |
 | `comparable` | report_id, source_reference, district_id, property_type, date, area_sqm, area_basis, price, rate_sqm, adjustments (structured), adjusted_rate_sqm, matched_transaction_id, match_status |
 | `finding` | report_id, rule_id, ruleset_version, severity (`red`, `amber`, `info`), title, explanation, page_no, quote, evidence (structured), reviewer_status (`open` in this version), reviewer_reason, reviewed_by, reviewed_at |
@@ -474,7 +474,7 @@ Techniques: scanned page = page rendered to an image and inserted as an image-on
 |---|---|---|
 | FR-1-1 | Upload one or more PDF reports (≤ 50 MB and ≤ 150 pages each) via UI and API. Files are streamed to object storage, never held whole in API memory | MUST |
 | FR-1-2 | The upload security pipeline (SEC-30…35) completes before any parsing | MUST |
-| FR-1-3 | Split the report into pages, store the text of each page and render a page image for the viewer | MUST |
+| FR-1-3 | Split the report into pages, store the text of each page with each word's position on the page image (from the text layer, or from OCR for OCR'd pages), and render a page image for the viewer | MUST |
 | FR-1-4 | Pages with fewer than 50 characters of text are treated as image-only and OCR'd for English and Arabic; `is_ocr = true` | MUST |
 | FR-1-5 | Extract the Table M1-A fields through the LLM port with schema-validated structured output | MUST |
 | FR-1-6 | Extract the comparables table into `comparable` records | MUST |
@@ -578,7 +578,7 @@ Pure domain functions. Tolerance `recalc_tolerance_pct` (default 0.5%). **Recalc
 | FR-4-1 | Peer set: `market_transaction` rows with the same district, type and area basis, and `period_end` within `lookback_months` (12) before the valuation date | MUST |
 | FR-4-2 | Sparse fallback: if n < 10, widen to 24 months, then to municipality. Confidence: high (n ≥ 30), medium (10–29), low (< 10 or any fallback used) | MUST |
 | FR-4-3 | Subject comparable rate = market value ÷ subject area on the feed's basis for that type. If that area is missing, the benchmark tab shows the message **"Not comparable on feed basis"** (a message, not a finding) and no BM-01 is raised | MUST |
-| FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median | MUST |
+| FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median. All percentiles in this spec use linear interpolation (as Excel `PERCENTILE.INC`); a property's percentile among its peers is the mid-rank: (peers below + ½ × peers equal) ÷ n × 100 (D-13, D-14) | MUST |
 | FR-4-5 | Bands (configurable), applied to the deviation **in either direction**: ≤ 10% none · 10–20% amber · > 20% red → **BM-01**. The finding states whether the value is above or below the median | MUST |
 | FR-4-6 | Comparable verification: by `source_reference` if one is quoted; otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber** | MUST |
 | FR-4-7 | Selective comparables: all comparables ≥ P75 **or** mean comparable percentile ≥ 80 → **BM-03 red** | MUST |
@@ -602,7 +602,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 | ID | Metric / feature | Pri |
 |---|---|---|
 | FR-6-1 | Volume; share of portfolio value | MUST |
-| FR-6-2 | Mean signed deviation vs peer median (applicable types, aligned basis), with a 90% bootstrap confidence interval | MUST |
+| FR-6-2 | Mean signed deviation vs peer median (applicable types, aligned basis), with a 90% bootstrap confidence interval: 10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means (FR-4-4 method); deviations held at 4 decimal places of a percent; seed derived from the configured base seed (default 7319) and the firm ID (D-15, D-16) | MUST |
 | FR-6-3 | % of valuations > +10% vs median | MUST |
 | FR-6-4 | Mean second-valuation variance | MUST |
 | FR-6-5 | Defect rate: red findings per uploaded report, and `historic_defect_count` for imported history, shown separately | MUST |
@@ -634,7 +634,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 ### 12.9 Review workspace viewer
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote. View-only in this version: no accept/override, outcomes or submission | MUST |
+| FR-9-1 | Findings list beside the document viewer (server-rendered page images). Clicking a finding jumps to its page and highlights the quote, using the stored word positions (FR-1-3) and the locating rule in D-17. If the quote cannot be located on the page, the page is shown with the message "Quote not located on page" and the quote text. View-only in this version: no accept/override, outcomes or submission | MUST |
 
 ### 12.10 Shared contracts between Feature A and Feature B
 Agree these together before the work splits. They are the only places where the two features touch.
@@ -1041,6 +1041,11 @@ After each change: `check` and `golden` (and `security` for security-relevant ch
 | D-10 | Data-access rule | **Role-based with object-level checks; user from the session** (SEC-17). Recorded in `stack.md` |
 | D-11 | Do BM-01 and VR-01 flag values below the market? | **Yes, both directions, same bands; the finding states the direction** (FR-4-5, FR-5-1) |
 | D-12 | How is an uploaded report's valuation treated? | **Status `uploaded`: checked and flagged, but never the official `current` value in this version. "Previous" = the `current` valuation; GV-01 counts the uploaded report plus the firm's earlier run; on the scorecard it counts only for the defect rate. Ingestion never changes it** (§9, FR-1-10, FR-5-1, FR-6-11, M6, FR-AD-8) |
+| D-13 | How are percentiles (P1–P99, median) calculated? | **Linear interpolation between the two nearest values, as in Excel `PERCENTILE.INC`**; one method for every percentile in the spec (FR-4-4, FR-4-7, FR-8-4, FR-11-3) |
+| D-14 | How is a property's position (percentile) among its peers calculated? | **Mid-rank: (peers below + half the peers equal) ÷ n × 100**; rounded only for display (FR-4-4, FR-4-7) |
+| D-15 | Bootstrap settings for the scorecard's 90% interval | **10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means, using the D-13 method; deviations held at 4 decimal places of a percent** (FR-6-2, FR-6-8) |
+| D-16 | Bootstrap seed | **Configured base seed (default 7319); each firm's seed is derived from the base seed and the firm ID, so one firm's result changes only when its own data changes** (FR-6-2, FR-6-8, TST-7) |
+| D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
 
 ### 23.2 Items to verify
 | # | Item | Owner | Default until answered |
