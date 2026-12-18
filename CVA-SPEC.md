@@ -580,8 +580,8 @@ Pure domain functions. Tolerance `recalc_tolerance_pct` (default 0.5%). **Recalc
 | FR-4-3 | Subject comparable rate = market value ÷ subject area on the feed's basis for that type. If that area is missing, the benchmark tab shows the message **"Not comparable on feed basis"** (a message, not a finding) and no BM-01 is raised | MUST |
 | FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median. All percentiles in this spec use linear interpolation (as Excel `PERCENTILE.INC`); a property's percentile among its peers is the mid-rank: (peers below + ½ × peers equal) ÷ n × 100 (D-13, D-14) | MUST |
 | FR-4-5 | Bands (configurable), applied to the deviation **in either direction**: ≤ 10% none · 10–20% amber · > 20% red → **BM-01**. The finding states whether the value is above or below the median | MUST |
-| FR-4-6 | Comparable verification: by `source_reference` if one is quoted; otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber** | MUST |
-| FR-4-7 | Selective comparables: all comparables ≥ P75 **or** mean comparable percentile ≥ 80 → **BM-03 red** | MUST |
+| FR-4-6 | Comparable verification: by `source_reference` if one is quoted; otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber**. A comparable on a different area basis from the feed's basis for the subject type is verified by `source_reference` only; without one it is shown as "Not verifiable — different area basis" and raises no BM-02 (D-18) | MUST |
+| FR-4-7 | Selective comparables: all comparables ≥ P75 **or** mean comparable percentile ≥ 80 → **BM-03 red**. Only comparables on the feed's basis are used; if none remain, BM-03 shows "Not checked — no comparables on feed basis" (D-18) | MUST |
 | FR-4-8 | Market drift: `district_index` change (FR-8-5) from the mean comparable date to the valuation date; \|change\| > 8% → **BM-04 amber** | MUST |
 | FR-4-10 | Benchmark panel: distribution chart with subject and comparable markers, n, confidence, basis, source badge and lineage. Label: "Independent market evidence (simulated feed). Reference range, not a valuation" | MUST |
 
@@ -784,7 +784,7 @@ Later. Users are seeded in this version (§4).
 | SEC-20 | `audit_log` append-only: the runtime database role can only insert and read it; update, delete and truncate are revoked | MUST |
 | SEC-21 | Hash chain `row_hash = sha256(prev_hash ‖ canonical_json(row))`; inserts serialised | MUST |
 | SEC-22 | Categories: `change` (every state change), `security` (security events), `access` (reads and downloads of reports, pages and originals, loan data; every export) | MUST |
-| SEC-23 | **Anchoring:** hourly and on-demand anchor records (seq, head hash, time) stored in `audit_anchor` and exported as a JSONL anchor file (downloadable; intended for forwarding to an independent store). `/audit/verify` checks the chain against an anchor file supplied from outside the database. Independent WORM/SIEM anchoring is [P] | MUST |
+| SEC-23 | **Anchoring:** hourly and on-demand anchor records (seq, head hash, time) stored in `audit_anchor` and exported as a JSONL anchor file (downloadable; intended for forwarding to an independent store). `/audit/verify` checks the chain against an anchor file supplied from outside the database (in this version, the exported anchor file in object storage; an auditor-supplied file is [P]). Independent WORM/SIEM anchoring is [P] | MUST |
 | SEC-24 | Audit verification result shown on S10 | MUST |
 | SEC-46 | All timestamps in UTC through the `Clock` port; NTP requirement in the runbook | MUST |
 | SEC-47 | Audit payloads redacted per SEC-27; retention configurable (default: no purge) | MUST |
@@ -1046,6 +1046,8 @@ After each change: `check` and `golden` (and `security` for security-relevant ch
 | D-15 | Bootstrap settings for the scorecard's 90% interval | **10,000 resamples (configurable); interval = 5th to 95th percentile of the resampled means, using the D-13 method; deviations held at 4 decimal places of a percent** (FR-6-2, FR-6-8) |
 | D-16 | Bootstrap seed | **Configured base seed (default 7319); each firm's seed is derived from the base seed and the firm ID, so one firm's result changes only when its own data changes** (FR-6-2, FR-6-8, TST-7) |
 | D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
+| D-18 | How are report comparables on a different area basis from the feed's basis treated? | **BM-02: verified by `source_reference` only; without one, shown as "Not verifiable — different area basis", no finding. BM-03: left out; if no comparables on the feed's basis remain, "Not checked — no comparables on feed basis". BM-04: included (uses dates only)** (FR-4-6, FR-4-7, FR-4-8, DP12) |
+| D-19 | Where does `/audit/verify` get the anchor file? | **The exported anchor file in object storage (outside the database) in this version; an auditor-supplied file from an independent store is [P], with WORM/SIEM anchoring. No new route** (SEC-23, SEC-24, TST-22) |
 
 ### 23.2 Items to verify
 | # | Item | Owner | Default until answered |

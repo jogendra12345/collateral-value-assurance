@@ -158,8 +158,7 @@ All components are free to use (product-owner constraint). GPL/AGPL software is 
 - **Tests:** test names include the requirement ID; maths uses property-based tests (Hypothesis).
 
 ## Open items affecting the stack
-- **Q-1** (docs/spec-questions.md): how report comparables on a different area basis are treated. This blocks BM-02, BM-03 and BM-04.
-- **Q-2:** whether `/audit/verify` may use the anchor file from object storage, or needs an uploaded file.
+- Q-1 and Q-2 were decided as D-18 and D-19.
 - **Values marked [ASSUMPTION — VERIFY] in configuration:**
   - MoJ area unit and basis per type (V-1)
   - district and label mappings (V-2)
