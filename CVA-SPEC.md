@@ -322,7 +322,7 @@ ADRs for this version (ENG-13): 001 architecture, 002 database, 003 job queue, 0
 | `finding` | report_id, rule_id, ruleset_version, severity (`red`, `amber`, `info`), title, explanation, page_no, quote, evidence (structured), reviewer_status (`open` in this version), reviewer_reason, reviewed_by, reviewed_at |
 | `data_source` | name (`moj_weekly`, `collateral_system`, `valuer_registry`), adapter (`simulated` / `prod`), schedule, last_success_at, last_error, record_count |
 | `ingestion_run` | data_source_id, started_at, finished_at, status, received, loaded, rejected, dq_report (structured), source_document_key, source_sha256 |
-| `market_transaction` | data_source_id, source_reference, municipality_id, district_id, source_property_label, property_type, area_source_value, area_source_unit, area_basis, area_sqm, value_qar, rate_sqm, period_start, period_end, transaction_date (nullable), ingestion_run_id; unique (data_source_id, source_reference) |
+| `market_transaction` | data_source_id, source_reference (MoJ: transaction number + parcel number), transaction_ref, parcel_ref, municipality_id, district_id, source_property_label, source_planning_label, property_type, area_source_value, area_source_unit, area_basis, area_sqm and value_qar (whole property), shares_sold, shares_total, share_area_sqm, share_value_qar, is_partial_share (shares_sold < shares_total); share fields are null for residential units (table 2), where is_partial_share is false, rate_sqm (MoJ's published Price Per Square Meter, which is whole-property value ÷ unrounded area; value_qar ÷ area_sqm only if not published), period_start, period_end, transaction_date (nullable; MoJ registration date), ingestion_run_id; unique (data_source_id, source_reference) |
 | `market_rejected_row` | ingestion_run_id, raw (structured), reasons |
 | `district_index` | district_id, property_type, area_basis, quarter, median_rate_sqm, index_value (base 100), n, method, confidence |
 | `config_version` | name, version, content (structured), changed_by, reason, active |
@@ -350,15 +350,15 @@ Switching to production = implement the `prod_*` adapter + change the `data_sour
 ### 10.2 What is publicly known (do not invent beyond this)
 | Source | Publicly reported | Unknown → [ASSUMPTION — VERIFY] |
 |---|---|---|
-| MoJ weekly bulletin (Real Estate Registration Dept.) | Weekly registered sales; covers residences, residential buildings, empty land, plus residential units. The detailed report lists individual transactions by municipality, district, property type, area and value, with an encrypted reference number per registration; English and Arabic versions on the Ministry website. Categories seen in reporting: vacant land, residences/houses, residential buildings, commercial (administrative) buildings, commercial shops, service buildings, residential units. Municipalities: Doha, Al Rayyan, Umm Salal, Al Wakrah, Al Daayen, Al Khor and Al Thakhira, Al Shamal, Al Shahaniya | File format, column names, **area unit**, **area basis**, per-row date, any API |
+| MoJ weekly bulletin (Real Estate Registration Dept.) | **Verified 18 Dec 2026 from a real bulletin (06–10 Dec 2026); details in `docs/data-sources.md`.** One PDF per week (Sunday–Thursday), English and Arabic, on the Ministry website. Two tables: real estate sales, and residential units sales. Each row: encrypted transaction number, encrypted parcel number (one transaction can cover several parcels), registration date, municipality, district, property type, municipality planning type (table 1), area in **square metres**, value; table 1 also gives shares sold out of 2,400, share area and share value (partial sales). A "Total" line ends each table. Municipalities: Doha, Al Rayyan, Umm Salal, Al Wakrah, Al Daayen, Al Khor and Al Thakhira, Al Shamal, Al Shahaniya | **Area basis** (plot or built-up); any API or machine-readable file; the Arabic file's layout |
 | Bank collateral system, panel register | Nothing (internal to the bank) | Entire interface — designed by us as a clean REST contract (§10.6) |
 
-**Verification task (owner: tech lead, before the simulator is finalised):** download one real MoJ weekly bulletin; record its actual format, columns, area unit and area basis in `docs/data-sources.md`; align `sim-external` schemas and mapping files. Anything not confirmed stays an explicit configuration assumption, documented in `docs/data-sources.md`.
+**Verification task (owner: tech lead): done 18 Dec 2026.** The real format is recorded in `docs/data-sources.md`, and `sim-external` schemas and mapping files follow it. Anything not confirmed (area basis, label and district mappings) stays an explicit configuration assumption, documented there. Recheck one bulletin before any production use.
 
 ### 10.3 Simulated systems
 | ID | System | Endpoints (`sim-external`) | Format | Pri |
 |---|---|---|---|---|
-| MX-1 | **MoJ weekly bulletin** | `GET /moj/weekly?cursor=` · `GET /moj/weekly/{id}.json` · `.csv` · `.pdf` | Header: period_start, period_end, total_value_qar, residential_units_total_qar. Rows: `encrypted_ref`, `municipality`, `district`, `property_type` (MoJ-style label), `area`, `value_qar`. Separate residential-units list. `area_unit` and `area_basis` per type from configuration (defaults: unit `sqft`; basis `plot` for land, residences and buildings, `unit` for residential units and shops — **[ASSUMPTION — VERIFY]**) | MUST |
+| MX-1 | **MoJ weekly bulletin** | `GET /moj/weekly?cursor=` · `GET /moj/weekly/{id}.pdf` · `.json` · `.csv` | **PDF in the real bulletin layout** (`docs/data-sources.md`): table 1 real estate sales and table 2 residential units sales, each ending with a "Total" line. Columns as published, e.g. `Encrypted Transaction Number`, `Encrypted Parcel Number`, `Registration Date`, `Municipality Name`, `District Name`, `Property Type`, `Area Square Meters`, `Number Of Shares (2400)`, `Share Area`, `Share Value`, `Property Value`. JSON and CSV carry the same tables and column names (a simulator convenience; the real source is PDF only). CVA's `simulated_moj` adapter ingests the JSON and stores the PDF as the source document (FR-AD-6). `area_unit` and `area_basis` per type from configuration (defaults: unit `sqm`, verified; basis `plot` for table 1 types, `unit` for residential units — **[ASSUMPTION — VERIFY]**) | MUST |
 | MX-4 | **Bank collateral system** (read) | `GET /core/v1/properties` · `/loans` · `/valuations?since=` · `/borrower-groups` (cursor pagination) | JSON; CVA's portfolio, loans, borrower groups and valuation history are **ingested from here**. Write endpoints are Later | MUST |
 | MX-5 | **Valuer panel register** | `GET /registry/v1/firms` · `GET /registry/v1/valuers?cursor=` | JSON: firm panel status and expiry, valuer registration and expiry | MUST |
 | MX-6 | **Fake LLM** | In-process adapter | Schema-valid canned responses, configurable latency and error injection (load and resilience tests) | MUST |
@@ -370,7 +370,7 @@ Switching to production = implement the `prod_*` adapter + change the `data_sour
 | FR-SX-2 | API key required on every endpoint; 401 otherwise | MUST |
 | FR-SX-3 | Cursor pagination; 429 with `Retry-After` under configured rate limits | MUST |
 | FR-SX-4 | Profiles: "realistic" (small latency, rare 503) default; "chaos" (latency, 429/500/503, timeouts, malformed rows) for tests | MUST |
-| FR-SX-5 | Injected data-quality issues in MX-1: duplicate refs, missing area, zero value, district spelling variants, area outliers, unknown labels | MUST |
+| FR-SX-5 | Injected data-quality issues in MX-1: duplicate transaction + parcel numbers, missing area, zero value, district spelling variants, area outliers, unknown labels | MUST |
 | FR-SX-6 | Weekly bulletins for the 60 months up to 30 Nov 2026 (≈ 260 bulletins) | MUST |
 | FR-SX-8 | `sim-external` refuses to start when `APP_ENV=production`; CVA refuses simulated adapters in production | MUST |
 
@@ -401,7 +401,7 @@ All responses: `{"items": [...], "next_cursor": "<opaque>|null"}`; dates ISO 860
 Contracts are documented in `docs/data-sources.md` and enforced by TST-27.
 
 ### 10.7 Known limitation (state openly)
-Public descriptions of MoJ data cover municipality, district, property type, area and value — not unit-level attributes — and area basis and per-row dates are unconfirmed. The benchmark is therefore a **district-level reference range on a stated area basis, with a confidence level, and only for asset types where a sales rate is a meaningful indicator** (FR-4-0).
+The MoJ bulletin gives municipality, district, property type, area, value and registration date per sale — not unit-level attributes — and does not state the **area basis**. It is published as PDF only, so a production adapter must read the PDF tables (pilot item). The benchmark is therefore a **district-level reference range on a stated area basis, with a confidence level, and only for asset types where a sales rate is a meaningful indicator** (FR-4-0).
 
 ---
 
@@ -419,6 +419,7 @@ Municipalities: the 8 in §10.2. Demo districts (10): West Bay, The Pearl, Lusai
 | Distribution | Log-normal around a synthetic median rate per (district, type, basis), σ ≈ 0.15 |
 | Trends | Quarterly drift per (district, type). **The Pearl and Lusail `residential_unit` decline 10–15% over the last 4 quarters**; all others flat or within ±3% |
 | DQ issues | ≈ 1% duplicates, ≈ 0.5% missing area, ≈ 0.3% zero value, spelling variants, ≈ 0.2% area outliers, rare unknown labels |
+| Bulletin shape | Real layout (§10.3): two tables per week; ≈ 3% of transactions cover several parcels (same transaction number); ≈ 5% of table-1 sales are partial share sales (shares sold < 2,400), so the D-20 exclusion is exercised |
 
 ### 11.3 Valuer panel (MX-5): 12 fictional firms
 Names clearly fictional; each checked against a web search for collisions with real firms.
@@ -575,12 +576,12 @@ Pure domain functions. Tolerance `recalc_tolerance_pct` (default 0.5%). **Recalc
 | ID | Requirement | Pri |
 |---|---|---|
 | FR-4-0 | **Applicability:** the benchmark runs only for types in `benchmark_applicable_types` (default: `vacant_land` on plot basis, `residence` on plot basis, `residential_unit` on unit basis). All other types (income-producing property, including commercial and residential buildings and shops) get the info finding **BM-NA**: "Not applicable: income-producing asset — a sales-rate benchmark is not a meaningful indicator; rent/yield evidence is a pilot item" | MUST |
-| FR-4-1 | Peer set: `market_transaction` rows with the same district, type and area basis, and `period_end` within `lookback_months` (12) before the valuation date | MUST |
+| FR-4-1 | Peer set: `market_transaction` rows with the same district, type and area basis, and `period_end` within `lookback_months` (12) before the valuation date. Partial share sales are excluded (configurable; D-20) | MUST |
 | FR-4-2 | Sparse fallback: if n < 10, widen to 24 months, then to municipality. Confidence: high (n ≥ 30), medium (10–29), low (< 10 or any fallback used) | MUST |
 | FR-4-3 | Subject comparable rate = market value ÷ subject area on the feed's basis for that type. If that area is missing, the benchmark tab shows the message **"Not comparable on feed basis"** (a message, not a finding) and no BM-01 is raised | MUST |
 | FR-4-4 | Distribution: P10, P25, median, P75, P90, n; the subject's percentile and its deviation from the median. All percentiles in this spec use linear interpolation (as Excel `PERCENTILE.INC`); a property's percentile among its peers is the mid-rank: (peers below + ½ × peers equal) ÷ n × 100 (D-13, D-14) | MUST |
 | FR-4-5 | Bands (configurable), applied to the deviation **in either direction**: ≤ 10% none · 10–20% amber · > 20% red → **BM-01**. The finding states whether the value is above or below the median | MUST |
-| FR-4-6 | Comparable verification: by `source_reference` if one is quoted; otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber**. A comparable on a different area basis from the feed's basis for the subject type is verified by `source_reference` only; without one it is shown as "Not verifiable — different area basis" and raises no BM-02 (D-18) | MUST |
+| FR-4-6 | Comparable verification: by `source_reference` if one is quoted (matched on the MoJ transaction number, and also on the parcel number if quoted; D-20); otherwise same district + type + basis + period overlap ± 30 days + area ± 5% + value ± 2%. Unverified → **BM-02 amber**. A comparable on a different area basis from the feed's basis for the subject type is verified by `source_reference` only; without one it is shown as "Not verifiable — different area basis" and raises no BM-02 (D-18) | MUST |
 | FR-4-7 | Selective comparables: all comparables ≥ P75 **or** mean comparable percentile ≥ 80 → **BM-03 red**. Only comparables on the feed's basis are used; if none remain, BM-03 shows "Not checked — no comparables on feed basis" (D-18) | MUST |
 | FR-4-8 | Market drift: `district_index` change (FR-8-5) from the mean comparable date to the valuation date; \|change\| > 8% → **BM-04 amber** | MUST |
 | FR-4-10 | Benchmark panel: distribution chart with subject and comparable markers, n, confidence, basis, source badge and lineage. Label: "Independent market evidence (simulated feed). Reference range, not a valuation" | MUST |
@@ -620,7 +621,7 @@ Valuations with status `uploaded` count on the scorecard only for the defect rat
 ### 12.7 District index (used by M4, M5, M6)
 | ID | Requirement | Pri |
 |---|---|---|
-| FR-8-4 | Quarterly median rate per (district, type, basis), chained to base 100 at the first quarter. Minimum n = 30 per cell (configurable); below that, pool with adjacent quarter(s); if still below, use the municipality-level index and mark confidence `low`. Each index value stores n, method and confidence. BM-04 and VR-01 use only `high`/`medium` confidence cells | MUST |
+| FR-8-4 | Quarterly median rate per (district, type, basis), chained to base 100 at the first quarter. Minimum n = 30 per cell (configurable); below that, pool with adjacent quarter(s); if still below, use the municipality-level index and mark confidence `low`. Each index value stores n, method and confidence. BM-04 and VR-01 use only `high`/`medium` confidence cells. Partial share sales are excluded (configurable; D-20) | MUST |
 | FR-8-5 | Index change: the index at a date = value of the quarter containing that date; the current index = latest quarter with `high`/`medium` confidence (the in-progress quarter counts only once it meets the minimum n). Change = later ÷ earlier − 1. BM-04 uses mean comparable date → valuation date; VR-01 uses previous valuation date → valuation date | MUST |
 
 ### 12.8 Ingestion
@@ -1048,11 +1049,12 @@ After each change: `check` and `golden` (and `security` for security-relevant ch
 | D-17 | How is a quote located on the page for highlighting? | **Normalise both (lowercase, no punctuation or extra spaces; Arabic as ADR-0008); exact run of consecutive words first; otherwise the window of the same word count with the best FR-1-7 token-set score, if ≥ 90 (configurable); if several places match equally, the first one on the page; otherwise "Quote not located on page"** (FR-9-1) |
 | D-18 | How are report comparables on a different area basis from the feed's basis treated? | **BM-02: verified by `source_reference` only; without one, shown as "Not verifiable — different area basis", no finding. BM-03: left out; if no comparables on the feed's basis remain, "Not checked — no comparables on feed basis". BM-04: included (uses dates only)** (FR-4-6, FR-4-7, FR-4-8, DP12) |
 | D-19 | Where does `/audit/verify` get the anchor file? | **The exported anchor file in object storage (outside the database) in this version; an auditor-supplied file from an independent store is [P], with WORM/SIEM anchoring. No new route** (SEC-23, SEC-24, TST-22) |
+| D-20 | How does CVA follow the real MoJ bulletin format? | **Verified 18 Dec 2026 (`docs/data-sources.md`): area unit sqm; each sale identified by transaction + parcel number, and a quoted comparable matches on the transaction number (plus parcel if quoted); registration date stored per sale; partial share sales stored but excluded from the benchmark peer set and the district index by default (configurable). The simulator serves the PDF in the real layout plus JSON/CSV with the same columns; CVA ingests the JSON and keeps the PDF as the source document; reading the PDF itself is a production-adapter (pilot) item. Area basis stays an assumption** (§9, §10.2, §10.3, §10.7, §11.2, FR-SX-5, FR-4-1, FR-4-6, FR-8-4, V-1) |
 
 ### 23.2 Items to verify
 | # | Item | Owner | Default until answered |
 |---|---|---|---|
-| V-1 | Real MoJ weekly bulletin format: file type, columns, area unit, **area basis**, per-row date | Tech lead | Configuration assumptions, documented in `docs/data-sources.md` |
+| V-1 | Real MoJ weekly bulletin format: file type, columns, area unit, **area basis**, per-row date | Tech lead | **Verified 18 Dec 2026 (D-20, `docs/data-sources.md`) except area basis**, which stays a configuration assumption |
 | V-2 | District → municipality mapping; MoJ category labels | Tech lead | Mapping files marked [ASSUMPTION — VERIFY] |
 | V-3 | The bank's own review checklist; whether it requires restricted-marketing and reinstatement values | Parth (client) | Starter checklist; CK-32/33 disabled |
 | V-4 | The LLM the bank runs internally and its hosting | Parth (client) | Cloud API on synthetic data + bank-hosted model adapter |
