@@ -1,5 +1,5 @@
 # Project
-Collateral Value Assurance (CVA) for a GCC bank, in five layers: (1) report QA, (2) valuer oversight, (3) collateral risk monitoring, (4) credit decision support, (5) platform: admin, AI governance and data ingestion. Synthetic data and simulated feeds only.
+Collateral Value Assurance (CVA) for a GCC bank. This version (CVA-SPEC v1.0, Demo 1) covers Report QA (M1–M3) and Valuer insight (M4–M6) only; later modules are added to CVA-SPEC.md when they are built. Synthetic data and simulated feeds only.
 Build [D] items only unless told otherwise; [P] items are design-only (SPEC §7). Quality gates are never traded for speed.
 
 # Where the truth lives
