@@ -1,4 +1,4 @@
-# CHG-JG-014: Backend checks in CI (F1f-1a)          Status: Approved
+# CHG-JG-014: Backend checks in CI (F1f-1a)          Status: Done
 ## Request        what was asked
 F1f-1a Backend checks in CI (F-JG-009, ENG-7, ENG-9, §19, ADR-0017): in .github/workflows/ci.yml add a job with a fixed name `backend`, on pull_request and on push to main, `permissions: contents: read`, every third-party action pinned to a commit SHA with the version in a comment. Steps: checkout, setup-uv, `uv sync --locked` and `uv lock --check` in backend/, then ruff check, ruff format --check, mypy, lint-imports and pytest, each as its own named step running the spec's "Checked by" command; cache the uv cache and ~/.cache/pre-commit. Keep the spec-check job; add config/, prompts/ and deploy/ to CODE_PATHS and fix its §8.6 comment. Record this as a new requirement in specs/platform/spec.md. Tests: actionlint passes on the workflow; a test checks every `uses:` is pinned to a 40-character SHA. Proof: a throwaway pull request, after the product owner has set the required check. Also: F1f-1 split into F1f-1a to F1f-1g in docs/plan/build-order.md, built in the order 1a, 1b, 1g, 1f, 1c, 1d, 1e. Housekeeping: F-JG-008 actual recorded, F1c-2 ticked, CHG-JG-013 pull request #13 (merged).
 ## Spec changes   IDs added / changed / removed
@@ -15,7 +15,7 @@ F1f-1a Backend checks in CI (F-JG-009, ENG-7, ENG-9, §19, ADR-0017): in .github
 - [x] actionlint hook in `.pre-commit-config.yaml`: `https://github.com/rhysd/actionlint`, `rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12`, `language_version: 1.25.0`
 - [x] Tests in `backend/tests/test_platform_ci.py`: `test_plt_009_workflow_triggers_and_permissions` (top-level keys exact), `test_plt_009_backend_job_runs_the_checks_in_order` (whole job equal), `test_plt_009_every_action_in_every_workflow_is_pinned` (parsed YAML, every workflow file, SHA and tag per action), `test_plt_009_unpinned_action_is_detected[×6]` (tag, short SHA, no comment, branch, flow style, quoted key), `test_plt_009_spec_check_job_is_kept_and_fixed`, `test_plt_009_config_has_the_pinned_actionlint_hook`, `test_plt_009_actionlint_passes_on_the_workflow`, `test_plt_009_broken_workflow_is_caught_by_actionlint` (temporary repository); PLT-008 config test allows exactly local, gitleaks and actionlint
 - [x] Reviewer: whole-job and top-level comparisons added (a `continue-on-error`, step `if`, extra `env` or permission override now fails a test); pin check reads the parsed YAML of every workflow file; uv cache folder set explicitly so the cache step saves it; stale "F1f-1" references fixed. Open until the first GitHub run: actionlint with shellcheck (installed on the runner, not here)
-- [ ] Proof: throwaway pull request with a lint error fails `backend`; closed unmerged (after this pull request is merged and `backend` is a required check)
+- [x] Proof: throwaway pull request #15 with a lint error fails `backend`, merge blocked by the required check; closed unmerged
 ## Proof          tests run, pull request link
 - `cd backend && uv sync --locked && uv lock --check`: pass
 - `uv run --directory backend pre-commit run --all-files`: ruff check, ruff format --check, mypy, lint-imports, Detect hardcoded secrets, Lint GitHub Actions workflow files all Passed
@@ -23,6 +23,8 @@ F1f-1a Backend checks in CI (F-JG-009, ENG-7, ENG-9, §19, ADR-0017): in .github
 - `uv run ruff check`: All checks passed!; `uv run ruff format --check`: 36 files already formatted
 - `uv run lint-imports`: Contracts: 5 kept, 0 broken.
 - `uv run pytest -q`: 213 passed (Python 3.12.16)
+- Push of #14 to `main` (run 50791542306, commit b231b9d): `backend` passed every step; `spec-check` skipped (pull requests only)
+- Proof on GitHub, pull request #15 "DO NOT MERGE: proof that CI blocks a lint error" (label `no-spec-change`): `backend/src/cva/domain/probe.py` with only `import os`, committed with `--no-verify`. Result 1: `backend` failed at the `ruff check` step (`F401 [*] \`os\` imported but unused`, `Found 1 error.`, exit code 1; run 50792158671); the later steps were skipped. Result 2: with ruleset `main` (id 30115639, active, default branch, required status checks `backend` and `spec-check`), the pull request's merge state was `BLOCKED` (before the ruleset: `UNSTABLE`, mergeable). Closed without merging; branch deleted on GitHub and locally.
 - Estimate: F-JG-009
-- Pull request: not opened yet
+- Pull request: #14 (merged)
 ## Review         (added by /explain-diff when a human review is done)
