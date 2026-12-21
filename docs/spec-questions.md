@@ -6,7 +6,7 @@ Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new q
 
 | # | Question | Raised by | Date | Affects |
 |---|---|---|---|---|
-| Q-3 | What may each backend layer import, beyond §8.2's "inward only: interfaces → application → domain; adapters implement ports"? In particular: may `ports` import `domain`; may `adapters` import `domain` or `application`; may `interfaces` import `adapters`, i.e. where is the composition root that wires adapters to ports by configuration (DP6)? ADR-0002 also lets `application` use Pydantic, while stack.md limits a named list of libraries to adapters and interfaces. | Claude Code (CHG-JG-006 review) | 2026-12-21 | F1a-2 import-linter contracts (ENG-7); layer READMEs |
+| Q-3 | What may each backend layer import, beyond §8.2's "inward only: interfaces → application → domain; adapters implement ports"? In particular: may `ports` import `domain`; may `adapters` import `domain` or `application`; may `interfaces` import `adapters`, i.e. where is the composition root that wires adapters to ports by configuration (DP6)? ADR-0002 also lets `application` use Pydantic, while stack.md limits a named list of libraries to adapters and interfaces. Also decide what ports may import once they get methods (for example `cva.domain` types); until then port files import only from the standard library (PLT-003). | Claude Code (CHG-JG-006 review) | 2026-12-21 | F1a-2 import-linter contracts (ENG-7); layer READMEs |
 
 ## Decided
 
