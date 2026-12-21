@@ -1,5 +1,5 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7, ENG-11, SEC-28; PLT-001 to PLT-008
+Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, SEC-28; PLT-001 to PLT-009
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
@@ -61,7 +61,7 @@ Each backend layer SHALL import only what D-21 allows (docs/spec-questions.md; �
 - `cva.interfaces.platform.wiring` is the only module that may import `cva.adapters`. It builds the simulated or production adapters from configuration at startup and passes them to the use cases (DP6). In this change it holds only a docstring.
 - FastAPI and SQLAlchemy appear only in `adapters` and `interfaces` (`stack.md`).
 - Rules between feature modules are added when the modules exist (ADR-0001, §12.10).
-- **Checked by:** the rules between `cva` layers by import-linter contracts in `backend/pyproject.toml` (F1a-2a). The outside-library rules by one AST import check in `backend/tests/` (F1a-2b): it reads every `import` and `from … import` statement in each layer's `.py` files and compares the top-level name with `sys.stdlib_module_names` and the libraries the table allows for that layer; imports of `cva` itself and relative imports are left to the contracts. In `adapters` and `interfaces` the check allows any library; that it is one of the `stack.md` libraries is enforced when the dependency is added (coding-standards §7), not by this check. The adapter-only libraries in `stack.md` are already excluded from `domain`, `ports` and `application` by their allow-lists. Reason: import-linter cannot express "standard library only", and FastAPI, SQLAlchemy and Pydantic are not installed yet. The check reads import statements only, not imports made at run time (for example `importlib.import_module`). CI runs both from F1f-1.
+- **Checked by:** the rules between `cva` layers by import-linter contracts in `backend/pyproject.toml` (F1a-2a). The outside-library rules by one AST import check in `backend/tests/` (F1a-2b): it reads every `import` and `from … import` statement in each layer's `.py` files and compares the top-level name with `sys.stdlib_module_names` and the libraries the table allows for that layer; imports of `cva` itself and relative imports are left to the contracts. In `adapters` and `interfaces` the check allows any library; that it is one of the `stack.md` libraries is enforced when the dependency is added (coding-standards §7), not by this check. The adapter-only libraries in `stack.md` are already excluded from `domain`, `ports` and `application` by their allow-lists. Reason: import-linter cannot express "standard library only", and FastAPI, SQLAlchemy and Pydantic are not installed yet. The check reads import statements only, not imports made at run time (for example `importlib.import_module`). CI runs both from F1f-1a (PLT-009).
 ### Scenario: normal case
 - WHEN `lint-imports` runs in `backend/` on the current tree
 - THEN every contract is kept
@@ -89,7 +89,7 @@ The backend code in `backend/src` and `backend/tests` SHALL pass ruff lint and r
 - No rule is ignored, globally or per file, and the code has no `# noqa` comments, including the per-file `# ruff: noqa` and `# flake8: noqa` forms. The code also has no formatter suppressions: `# fmt: off`, `# fmt: on`, `# fmt: skip`, `# yapf: disable` or `# yapf: enable`. ruff is configured only in `backend/pyproject.toml`: no `ruff.toml` or `.ruff.toml` in `backend/`, and no ruff configuration file under `backend/src` or `backend/tests`.
 - Line length and the other format settings are ruff's defaults (line length 88); nothing in CVA-SPEC.md, the ADRs or the standards sets them.
 - Security rules (`S`) are not used: security scanning of Python is Bandit (ADR-0017), added in a later change.
-- **Checked by:** `uv run ruff check` and `uv run ruff format --check` in `backend/`, through a PLT-005 test. CI runs them from F1f-1.
+- **Checked by:** `uv run ruff check` and `uv run ruff format --check` in `backend/`, through a PLT-005 test. CI runs them from F1f-1a (PLT-009).
 ### Scenario: normal case
 - WHEN `ruff check` and `ruff format --check` run in `backend/` on the current tree
 - THEN both pass
@@ -111,7 +111,7 @@ The backend code in `backend/src` and `backend/tests` SHALL pass ruff lint and r
 - The three layers have no `# type: ignore` comments, in any form (including with an error code such as `# type: ignore[arg-type]`).
 - The three layers have no inline mypy configuration comments (`# mypy: ...`, for example `# mypy: ignore-errors`) and do not use `typing.no_type_check`, because each turns checking off for a file or function the same way `# type: ignore` does.
 - `cva.domain` and `cva.application` contain no `.pyi` stub files, because a stub hides the `.py` file next to it from mypy.
-- **Checked by:** `uv run mypy` in `backend/`, through a PLT-006 test. CI runs it from F1f-1.
+- **Checked by:** `uv run mypy` in `backend/`, through a PLT-006 test. CI runs it from F1f-1a (PLT-009).
 ### Scenario: normal case
 - WHEN `mypy` runs in `backend/` on the current tree
 - THEN it reports no errors
@@ -136,11 +136,11 @@ Before every commit, the backend checks SHALL run and block the commit if any fa
   - `uv run --directory backend ruff format --check`
   - `uv run --directory backend mypy`
   - `uv run --directory backend lint-imports`
-- The hooks run these commands only. The PLT-004 outside-library import check and the configuration checks of PLT-005 and PLT-006 (for example no `noqa`, no `# type: ignore`) are pytest tests; they run in CI from F1f-1, not before each commit.
+- The hooks run these commands only. The PLT-004 outside-library import check and the configuration checks of PLT-005 and PLT-006 (for example no `noqa`, no `# type: ignore`) are pytest tests; they run in CI from F1f-1a (PLT-009), not before each commit.
 - The hooks run on every commit, whichever files it changes (`always_run: true`). pre-commit sets aside unstaged changes to tracked files while the hooks run, but each command checks the whole of `backend/`, so files under `backend/` that were never added to git are checked too: a broken untracked file blocks an unrelated commit.
-- The secret scan (gitleaks, SEC-28) is in the same file (PLT-008).
+- The secret scan (gitleaks, SEC-28) is in the same file (PLT-008), and so is the workflow check (actionlint, PLT-009).
 - **Install (once per clone):** from the repo root, `uv sync --directory backend` and then `uv run --directory backend pre-commit install`. `uv` must be on `PATH`. To run the hooks without committing: `uv run --directory backend pre-commit run --all-files`.
-- Hooks can be skipped locally (`git commit --no-verify`); CI runs the same checks from F1f-1, so a skipped hook is still caught before merge.
+- Hooks can be skipped locally (`git commit --no-verify`); CI runs the same checks from F1f-1a (PLT-009), so a skipped hook is still caught before merge.
 - **Checked by:** a PLT-007 test that installs the hooks in a temporary git repository holding a copy of `.pre-commit-config.yaml` and `backend/`, and commits there.
 ### Scenario: clean commit
 - GIVEN the hooks are installed and the change passes every check
@@ -170,7 +170,7 @@ Before every commit, gitleaks SHALL scan the staged changes for secrets and bloc
 - gitleaks' default rules, with no allowlist: no `.gitleaks.toml`, no `.gitleaksignore` and no inline allow comments (the word gitleaks, a colon and the word allow, written together) anywhere in the repository, because each one tells gitleaks to skip a finding.
 - **First commit after install:** pre-commit downloads Go and builds gitleaks once (a few minutes, network needed), then reuses it from its cache (`~/.cache/pre-commit`).
 - **Updating gitleaks:** change `rev` to the new release's commit, the tag comment and `language_version` to that release's `go.mod` Go version, in one change.
-- CI scans the history with gitleaks from F1f-1 (ADR-0017); scanning compose files and images is F1e-4c.
+- CI scans the history with gitleaks from F1f-1b (ADR-0017); scanning compose files and images is F1e-4c.
 - **Checked by:** a PLT-008 test that commits in the same temporary git repository as PLT-007, with the hooks installed.
 ### Scenario: secret in a commit
 - GIVEN the hooks are installed and a staged change contains a secret that matches a gitleaks default rule
@@ -181,9 +181,42 @@ Before every commit, gitleaks SHALL scan the staged changes for secrets and bloc
 - WHEN a developer commits
 - THEN the gitleaks hook passes
 ### Scenario: scan weakened
-- GIVEN the gitleaks entry in `.pre-commit-config.yaml` differs from the above, or a `.gitleaks.toml`, a `.gitleaksignore` or an inline allow comment is added
+- GIVEN the gitleaks entry in `.pre-commit-config.yaml` differs from the above, the file has top-level keys other than `repos` or hook repositories other than the local hooks, gitleaks and actionlint (PLT-009), or a `.gitleaks.toml`, a `.gitleaksignore` or an inline allow comment is added
 - WHEN the tests run
 - THEN the PLT-008 test fails
+
+## PLT-009 Backend checks in CI
+On every pull request and every push to `main`, CI SHALL run the backend checks, and the run SHALL fail if any check fails (§19, ENG-7, ENG-9, ENG-11, ADR-0017).
+- `.github/workflows/ci.yml` runs on `pull_request` (types `opened`, `synchronize`, `reopened`, `labeled`, `unlabeled`) and on `push` to `main`, with `permissions: contents: read` for the whole workflow.
+- Job `backend` (id and name both `backend`, so it can be a required status check, ENG-9) on `ubuntu-latest`, with these named steps in this order, the backend commands running in `backend/`:
+  1. check out the repository
+  2. install uv 0.13.15 (the version used locally), with setup-uv's own cache off (`enable-cache: false`) and the uv cache at `${{ runner.temp }}/uv-cache` (`cache-local-path`)
+  3. restore and save a cache of that uv cache folder and `~/.cache/pre-commit` (the PLT-007/PLT-008/PLT-009 tests build gitleaks and actionlint there), keyed on `backend/uv.lock` and `.pre-commit-config.yaml`
+  4. `uv sync --locked` (hash-locked install, SEC-60)
+  5. `uv lock --check`
+  6. `uv run ruff check` (PLT-005)
+  7. `uv run ruff format --check` (PLT-005)
+  8. `uv run mypy` (PLT-006)
+  9. `uv run lint-imports` (PLT-004)
+  10. `uv run pytest` (PLT-001; it also runs every pytest-based check, including PLT-004's outside-library check and the PLT-005/PLT-006 configuration checks)
+- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history (F1f-1b), the coverage gate (F1f-1g), Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
+- Every third-party action, in every job of every workflow in `.github/workflows/`, is pinned to a full 40-character commit SHA, with its release tag in a comment (ADR-0017): `actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2, `actions/cache` v6.1.0.
+- The `spec-check` job stays and runs on pull requests only, because it compares the branch with its base. `CODE_PATHS` adds `config/`, `prompts/`, `deploy/`, `perf/` and `quality/` (ADR-0007 repository layout; `quality/` holds the ADR-0017 quality-report script), and its comment points to the ADR-0007 repository layout (it said CVA-SPEC.md §8.6, which does not exist). Its `actions/checkout` uses the same pinned SHA as the `backend` job.
+- actionlint checks the workflow, through its official pre-commit hook in `.pre-commit-config.yaml`, set up exactly like gitleaks (PLT-008): repository `https://github.com/rhysd/actionlint`, hook `actionlint`, `rev` frozen to the commit of release v1.7.12 (`914e7df21a07ef503a81201c76d2b11c789d3fca`, tag in a comment) and `language_version: 1.25.0`, the Go version in that release's `go.mod`. pre-commit builds it once and caches it. The hook runs before every commit that changes a file in `.github/workflows/`. actionlint also runs shellcheck on `run:` scripts when shellcheck is installed; it is installed on GitHub's Ubuntu runners but may not be on a developer's machine.
+- **Branch protection (ENG-9):** the repository owner marks `backend` and `spec-check` as required status checks on `main` in the GitHub settings; this setting is not in the repository.
+- **Checked by:** PLT-009 tests: `uv run --directory backend pre-commit run actionlint --all-files` passes; the actionlint entry in `.pre-commit-config.yaml` matches the above; every `uses:` in every workflow file is pinned to a 40-character SHA with a tag comment; the workflow's top-level keys, triggers and permissions, the whole `backend` job and the keys of the `spec-check` job match the above, so for example `continue-on-error`, a step `if` or an extra `env` fails the test. Proof on GitHub: a throwaway pull request with a lint error fails the `backend` check and is closed without merging; recorded in the change record.
+### Scenario: clean pull request
+- GIVEN a pull request whose backend passes every check
+- WHEN CI runs
+- THEN the `backend` job passes
+### Scenario: failing check
+- GIVEN a pull request with a lint error, format error, type error, broken layer contract or failing test in `backend/`
+- WHEN CI runs
+- THEN the `backend` job fails, and with the required check set the pull request cannot be merged
+### Scenario: workflow weakened
+- GIVEN a third-party action is not pinned to a commit SHA, a backend step is missing or changed, the actionlint entry differs from the above, or actionlint reports a problem
+- WHEN the tests run
+- THEN a PLT-009 test fails
 
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
@@ -194,3 +227,4 @@ Before every commit, gitleaks SHALL scan the staged changes for secrets and bloc
 - CHG-JG-011 2026-12-21: added PLT-006 strict type checking (mypy; ENG-1, F1b-2); PLT-001 development dependencies now include mypy; Source line adds ENG-1; `.pyi` stubs banned in `domain` and `application` (product owner decision after review)
 - CHG-JG-012 2026-12-21: added PLT-007 pre-commit hooks (ENG-11, F1c-1); PLT-001 development dependencies now include pre-commit; Source line adds ENG-11; after review: the hooks run only the commands (the pytest checks run in CI), untracked files under `backend/` are checked too, and format and import-rule scenarios added
 - CHG-JG-013 2026-12-21: added PLT-008 secret scan before commit (gitleaks; SEC-28, F1c-2); PLT-007 points to PLT-008; Source line adds SEC-28
+- CHG-JG-014 2026-12-21: added PLT-009 backend checks in CI (§19, ENG-7, ENG-9, F1f-1a); actionlint through its official pre-commit hook; PLT-007 and PLT-008 name it; Source line adds §19 and ENG-9; "from F1f-1" references now name F1f-1a or F1f-1b

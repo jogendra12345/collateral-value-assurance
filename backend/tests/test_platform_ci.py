@@ -1,0 +1,215 @@
+"""Tests for specs/platform/spec.md: PLT-009 backend checks in CI.
+
+Tests that add a broken workflow use the temporary git repository of
+`hooked_repo.py`, never the real repository.
+"""
+
+import re
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from hooked_repo import CONFIG, REPO_DIR, git, hook_line, run
+
+WORKFLOW = REPO_DIR / ".github" / "workflows" / "ci.yml"
+ACTIONS = {
+    "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
+    "astral-sh/setup-uv": ("36300bab3f61b84e19f32b6bd26b7897f3c7e951", "v10.4.2"),
+    "actions/cache": ("55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6.1.0"),
+}
+BACKEND_STEPS = [
+    "actions/checkout",
+    "astral-sh/setup-uv",
+    "actions/cache",
+    "uv sync --locked",
+    "uv lock --check",
+    "uv run ruff check",
+    "uv run ruff format --check",
+    "uv run mypy",
+    "uv run lint-imports",
+    "uv run pytest",
+]
+CODE_PATHS = (
+    "^(backend/|frontend/|sim_external/|synthetic/"
+    "|config/|prompts/|deploy/|perf/|quality/)"
+)
+SPEC_PATHS = "^(specs/|docs/changes/|CVA-SPEC\\.md$)"
+ACTIONLINT = {
+    "repo": "https://github.com/rhysd/actionlint",
+    "rev": "914e7df21a07ef503a81201c76d2b11c789d3fca",
+    "hooks": [{"id": "actionlint", "language_version": "1.25.0"}],
+}
+ACTIONLINT_TAG_COMMENT = "# frozen: v1.7.12"
+ACTIONLINT_HOOK_NAME = "Lint GitHub Actions workflow files"
+USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(\S+)(.*)$")
+PINNED = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+TAG_COMMENT = re.compile(r"^\s+# v\d+\.\d+\.\d+$")
+
+
+def _workflow() -> dict[Any, Any]:
+    loaded: dict[Any, Any] = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    return loaded
+
+
+def _uses_values(node: Any) -> list[str]:
+    """Every `uses` value in a parsed workflow, at any depth and in any YAML style."""
+    if isinstance(node, dict):
+        found = [str(v) for k, v in node.items() if k == "uses"]
+        return found + [u for v in node.values() for u in _uses_values(v)]
+    if isinstance(node, list):
+        return [u for item in node for u in _uses_values(item)]
+    return []
+
+
+def _unpinned(text: str) -> list[str]:
+    """`uses` values not pinned to a 40-character SHA, and `uses:` lines without a
+    tag comment."""
+    bad = [u for u in _uses_values(yaml.safe_load(text)) if not PINNED.match(u)]
+    for line in text.splitlines():
+        match = USES.match(line)
+        if match and not TAG_COMMENT.match(match.group(2)):
+            bad.append(line.strip())
+    return bad
+
+
+def _uses(action: str) -> str:
+    sha, _ = ACTIONS[action]
+    return f"{action}@{sha}"
+
+
+BACKEND_JOB = {
+    "name": "backend",
+    "runs-on": "ubuntu-latest",
+    "defaults": {"run": {"working-directory": "backend"}},
+    "steps": [
+        {"name": "Check out the repository", "uses": _uses("actions/checkout")},
+        {
+            "name": "Install uv",
+            "uses": _uses("astral-sh/setup-uv"),
+            "with": {
+                "version": "0.13.15",
+                "enable-cache": False,
+                "cache-local-path": "${{ runner.temp }}/uv-cache",
+            },
+        },
+        {
+            "name": "Cache uv and pre-commit",
+            "uses": _uses("actions/cache"),
+            "with": {
+                "path": "${{ runner.temp }}/uv-cache\n~/.cache/pre-commit\n",
+                "key": "backend-${{ runner.os }}-${{ hashFiles('backend/uv.lock', "
+                "'.pre-commit-config.yaml') }}",
+            },
+        },
+        {"name": "Install locked dependencies", "run": "uv sync --locked"},
+        {"name": "Check the lock file is up to date", "run": "uv lock --check"},
+        {"name": "ruff check", "run": "uv run ruff check"},
+        {"name": "ruff format --check", "run": "uv run ruff format --check"},
+        {"name": "mypy", "run": "uv run mypy"},
+        {"name": "lint-imports", "run": "uv run lint-imports"},
+        {"name": "pytest", "run": "uv run pytest"},
+    ],
+}
+
+
+def test_plt_009_workflow_triggers_and_permissions() -> None:
+    workflow = _workflow()
+    # PyYAML reads the key `on` as the boolean True (YAML 1.1).
+    assert set(workflow) == {"name", True, "permissions", "jobs"}
+    assert workflow[True] == {
+        "pull_request": {
+            "types": ["opened", "synchronize", "reopened", "labeled", "unlabeled"]
+        },
+        "push": {"branches": ["main"]},
+    }
+    assert workflow["permissions"] == {"contents": "read"}
+    assert set(workflow["jobs"]) == {"spec-check", "backend"}
+
+
+def test_plt_009_backend_job_runs_the_checks_in_order() -> None:
+    job = _workflow()["jobs"]["backend"]
+    assert job == BACKEND_JOB
+    commands = [step.get("run") or step["uses"].split("@")[0] for step in job["steps"]]
+    assert commands == BACKEND_STEPS
+
+
+def test_plt_009_every_action_in_every_workflow_is_pinned() -> None:
+    workflows = sorted((REPO_DIR / ".github" / "workflows").glob("*.y*ml"))
+    assert workflows == [WORKFLOW]
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert _unpinned(text) == []
+    for line in text.splitlines():
+        match = USES.match(line)
+        if match:
+            action, sha = match.group(1).split("@")
+            assert ACTIONS[action] == (sha, match.group(2).strip()[2:]), line
+
+
+@pytest.mark.parametrize(
+    "step",
+    [
+        "- uses: actions/checkout@v7",
+        "- uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "- uses: actions/checkout@3d3c42e  # v7.0.1",
+        "- uses: actions/cache@main  # v6.1.0",
+        "- {uses: actions/checkout@v7}",
+        '- "uses": actions/checkout@v7',
+    ],
+)
+def test_plt_009_unpinned_action_is_detected(step: str) -> None:
+    assert _unpinned(f"steps:\n  {step}\n") != []
+
+
+def test_plt_009_spec_check_job_is_kept_and_fixed() -> None:
+    text = WORKFLOW.read_text(encoding="utf-8")
+    job = _workflow()["jobs"]["spec-check"]
+    assert set(job) == {"if", "runs-on", "env", "steps"}
+    assert "github.event_name == 'pull_request'" in job["if"]
+    assert "no-spec-change" in job["if"]
+    assert job["env"] == {"CODE_PATHS": CODE_PATHS, "SPEC_PATHS": SPEC_PATHS}
+    checkout, check = job["steps"]
+    assert checkout == {
+        "uses": _uses("actions/checkout"),
+        "with": {"fetch-depth": 0},
+    }
+    assert set(check) == {"name", "run"}
+    assert "§8.6" not in text
+    assert "ADR-0007" in text
+
+
+def test_plt_009_config_has_the_pinned_actionlint_hook() -> None:
+    text = (REPO_DIR / CONFIG).read_text(encoding="utf-8")
+    config = yaml.safe_load(text)
+    assert config["repos"][2] == ACTIONLINT
+    assert f"rev: {ACTIONLINT['rev']}  {ACTIONLINT_TAG_COMMENT}" in text
+
+
+def _actionlint(repo: Path) -> tuple[int, str]:
+    uv = shutil.which("uv")
+    assert uv is not None
+    command = (uv, "run", "--directory", "backend", "pre-commit", "run")
+    result = run(repo, *command, "actionlint", "--all-files")
+    return result.returncode, result.stdout + result.stderr
+
+
+def test_plt_009_actionlint_passes_on_the_workflow() -> None:
+    code, output = _actionlint(REPO_DIR)
+    assert code == 0, output
+    assert hook_line(output, ACTIONLINT_HOOK_NAME).endswith("Passed"), output
+
+
+def test_plt_009_broken_workflow_is_caught_by_actionlint(repo: Path) -> None:
+    broken = repo / ".github" / "workflows" / "broken.yml"
+    broken.parent.mkdir(parents=True, exist_ok=True)
+    broken.write_text(
+        "on: push\njobs:\n  x:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n      - run: echo ${{ github.no_such_context }}\n",
+        encoding="utf-8",
+    )
+    # `pre-commit run --all-files` checks the files git knows about.
+    assert git(repo, "add", ".github/workflows/broken.yml").returncode == 0
+    code, output = _actionlint(repo)
+    assert code != 0, output
+    assert hook_line(output, ACTIONLINT_HOOK_NAME).endswith("Failed"), output
