@@ -12,6 +12,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "import-linter>=2.18",
+    "mypy==2.5.0",
     "pytest>=9.2.0",
     "ruff==0.17.8",
 ]
@@ -25,6 +26,13 @@ select = ["E", "W", "F", "I", "B", "UP", "C90"]
 
 [tool.ruff.lint.mccabe]
 max-complexity = 10
+
+# PLT-006: strict type checking (ENG-1). `uv run mypy` checks exactly these packages.
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["cva.domain", "cva.application", "cva.ports"]
 
 [tool.importlinter]
 root_package = "cva"

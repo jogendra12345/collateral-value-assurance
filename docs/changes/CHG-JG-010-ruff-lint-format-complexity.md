@@ -23,5 +23,5 @@ F1b-1 Ruff lint, format and complexity ≤ 10 (F-JG-005, ENG-3, ADR-0017, stack.
 - `uv run pytest -v`: 139 passed (Python 3.12.16, pytest 9.2.0)
 - A real `cva/domain/probe_tmp.py` with complexity 11 added by hand fails `test_plt_005_current_tree_passes_ruff_check` (C901, 11 > 10); removed afterwards
 - Estimate: F-JG-005
-- Pull request: not opened yet
+- Pull request: #10 (merged)
 ## Review         (added by /explain-diff when a human review is done)

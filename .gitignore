@@ -15,6 +15,7 @@ coverage/
 __pycache__/
 .pytest_cache/
 .import_linter_cache/
+.mypy_cache/
 
 # System files
 .DS_Store

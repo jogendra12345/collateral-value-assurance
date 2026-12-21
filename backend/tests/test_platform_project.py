@@ -29,7 +29,7 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     dev_dependencies = pyproject["dependency-groups"]["dev"]
     assert [
         requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies
-    ] == ["import-linter", "pytest", "ruff"]
+    ] == ["import-linter", "mypy", "pytest", "ruff"]
     python_version = (
         (BACKEND_DIR / ".python-version").read_text(encoding="utf-8").strip()
     )

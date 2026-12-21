@@ -1,12 +1,12 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, ENG-3, ENG-4, ENG-7; PLT-001 to PLT-005
+Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7; PLT-001 to PLT-006
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
 The backend SHALL be one Python project in `backend/`, defined by `backend/pyproject.toml`, pinned to Python 3.12, with its dependencies locked in a committed `backend/uv.lock` (ADR-0002, ADR-0007, stack.md).
 - `requires-python` allows Python 3.12 only, and `backend/.python-version` names 3.12.
 - The package is `cva`, in `backend/src/cva/`; tests live in `backend/tests/`.
-- The project has no runtime dependencies yet. The development dependencies are pytest, import-linter and ruff (stack.md, ADR-0001, ADR-0017).
+- The project has no runtime dependencies yet. The development dependencies are pytest, import-linter, ruff and mypy (stack.md, ADR-0001, ADR-0017).
 ### Scenario: normal case
 - GIVEN a clean checkout and `uv` installed
 - WHEN a developer runs `uv sync --locked` and then `uv run pytest` in `backend/`
@@ -102,9 +102,36 @@ The backend code in `backend/src` and `backend/tests` SHALL pass ruff lint and r
 - WHEN the tests run
 - THEN the PLT-005 test fails
 
+## PLT-006 Strict type checking
+`cva.domain`, `cva.application` and `cva.ports` SHALL pass mypy in strict mode (ENG-1, ADR-0017, stack.md).
+- mypy is a development dependency pinned to one exact version (`==`), because its results can change between versions.
+- It is configured only in `backend/pyproject.toml` (`[tool.mypy]`): `strict = true`, `python_version = "3.12"`, `mypy_path = "src"` (so mypy reads `cva` from the source tree next to the configuration, not from the installed package) and the packages to check, so a plain `uv run mypy` in `backend/` with no arguments checks exactly `cva.domain`, `cva.application` and `cva.ports`. No `[[tool.mypy.overrides]]`.
+- Nothing else is checked by mypy for now: not `cva.adapters`, `cva.interfaces` or `backend/tests`.
+- No `mypy.ini` or `.mypy.ini` in `backend/`, and no `setup.cfg` there with a mypy section.
+- The three layers have no `# type: ignore` comments, in any form (including with an error code such as `# type: ignore[arg-type]`).
+- The three layers have no inline mypy configuration comments (`# mypy: ...`, for example `# mypy: ignore-errors`) and do not use `typing.no_type_check`, because each turns checking off for a file or function the same way `# type: ignore` does.
+- `cva.domain` and `cva.application` contain no `.pyi` stub files, because a stub hides the `.py` file next to it from mypy.
+- **Checked by:** `uv run mypy` in `backend/`, through a PLT-006 test. CI runs it from F1f-1.
+### Scenario: normal case
+- WHEN `mypy` runs in `backend/` on the current tree
+- THEN it reports no errors
+### Scenario: type error in a strict layer
+- GIVEN a module in `cva.domain`, `cva.application` or `cva.ports` with a type error or a function without type annotations
+- WHEN `mypy` runs
+- THEN it reports an error and the PLT-006 test fails
+### Scenario: layers outside the strict set
+- GIVEN an untyped function in `cva.adapters` or `cva.interfaces`
+- WHEN `mypy` runs
+- THEN it is not reported
+### Scenario: checking weakened
+- GIVEN the `[tool.mypy]` settings differ from the above, another mypy configuration file is added, a `# type: ignore`, a `# mypy:` comment or `typing.no_type_check` is added in a strict layer, or a `.pyi` stub is added to `domain` or `application`
+- WHEN the tests run
+- THEN the PLT-006 test fails
+
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
 - CHG-JG-008 2026-12-21: added PLT-004 layer import rules (D-21, F1a-2a); PLT-003 now points to D-21 and PLT-004; PLT-001 development dependencies are pytest and import-linter; Source line no longer says the layer check comes later; PLT-002: no Python module directly under `cva` apart from a docstring-only `__init__.py` (closes the gap where a top-level module could import `cva.adapters` unchecked)
 - CHG-JG-009 2026-12-21: PLT-004 outside-library rules checked by an AST import check in the tests (F1a-2b), "Checked by" updated and two scenarios added; PLT-003 ports may import `cva.domain` (D-21), the port import check now covers outside libraries only; PLT-002 sentence on modules directly under `cva` moved before "The packages hold no business code yet." (wording unchanged)
 - CHG-JG-010 2026-12-21: added PLT-005 lint, format and complexity (ruff; ENG-3, F1b-1); PLT-001 development dependencies now include ruff; Source line adds ENG-3; Related ADRs add ADR-0017; after review: per-file `noqa` forms and other ruff configuration files banned, and formatter suppressions banned (product owner decision)
+- CHG-JG-011 2026-12-21: added PLT-006 strict type checking (mypy; ENG-1, F1b-2); PLT-001 development dependencies now include mypy; Source line adds ENG-1; `.pyi` stubs banned in `domain` and `application` (product owner decision after review)
