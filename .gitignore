@@ -13,6 +13,7 @@ build/
 coverage/
 .venv/
 __pycache__/
+.pytest_cache/
 
 # System files
 .DS_Store
