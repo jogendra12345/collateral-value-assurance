@@ -20,6 +20,8 @@ GITLEAKS = {
     "hooks": [{"id": "gitleaks", "language_version": "1.24.11"}],
 }
 TAG_COMMENT = "# frozen: v8.30.1"
+# The only other hook repository, the workflow check (PLT-009).
+ACTIONLINT_REPO = "https://github.com/rhysd/actionlint"
 HOOK_NAME = "Detect hardcoded secrets"
 ALLOWLIST_FILES = (".gitleaks.toml", ".gitleaksignore")
 # gitleaks' inline allow comment, built from pieces so this file does not hold it.
@@ -53,7 +55,11 @@ def test_plt_008_config_has_the_pinned_gitleaks_hook() -> None:
     config = yaml.safe_load(text)
     # No top-level keys such as `exclude` or `files` that could hide files from it.
     assert set(config) == {"repos"}
-    assert [repo["repo"] for repo in config["repos"]] == ["local", GITLEAKS["repo"]]
+    assert [repo["repo"] for repo in config["repos"]] == [
+        "local",
+        GITLEAKS["repo"],
+        ACTIONLINT_REPO,
+    ]
     assert config["repos"][1] == GITLEAKS
     assert f"rev: {GITLEAKS['rev']}  {TAG_COMMENT}" in text
 

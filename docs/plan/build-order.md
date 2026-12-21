@@ -22,8 +22,15 @@ Rule: data first, then the engine, then the screens. Never build something befor
   - [x] F1b-1 Ruff lint, format and complexity ≤ 10: ruff pinned, rules E, W, F, I, B, UP, C90 (max-complexity 10) and ruff format on `backend/src` and `backend/tests`; existing code formatted and fixed with no behaviour change; test: the current tree passes, complexity 11 is caught and 10 passes (ENG-3, ADR-0017)
   - [x] F1b-2 mypy `--strict` on `cva.domain`, `cva.application` and `cva.ports`; test: a type error in each strict layer is caught (ENG-1, ADR-0017). `/estimate` after F1b-1 is merged
   - [x] F1c-1 pre-commit with the four backend hooks: pre-commit as a backend development dependency and a repo-root `.pre-commit-config.yaml` running `uv run` ruff check, ruff format --check, mypy and lint-imports in `backend/`; test: a lint error and a type error are each blocked and a clean commit passes (ENG-11, ADR-0017)
-  - [ ] F1c-2 gitleaks secret scan in pre-commit, version pinned; test: a fake secret is blocked and a clean commit passes (SEC-28, ENG-11). `/estimate` after F1c-1 is merged
-  - [ ] F1f-1 CI pipeline (§19, ADR-0017); add `config/`, `prompts/` and `deploy/` to `CODE_PATHS` in `ci.yml` and fix its §8.6 comment; test: actionlint, and proof that a known-bad change is blocked
+  - [x] F1c-2 gitleaks secret scan in pre-commit, version pinned; test: a fake secret is blocked and a clean commit passes (SEC-28, ENG-11). `/estimate` after F1c-1 is merged
+  - [ ] F1f-1 CI pipeline (§19, ADR-0017), split for `/estimate` and built in this order; Trivy, image scans and SBOM (SEC-63, SEC-64) come with F1e when images exist:
+    - [ ] F1f-1a Backend checks in CI: `ci.yml` job on every pull request and `main` with hash-locked install, ruff check, ruff format --check, mypy, lint-imports and pytest; third-party actions pinned to commit SHAs; add `config/`, `prompts/` and `deploy/` to `CODE_PATHS` and fix its §8.6 comment; test: actionlint, and proof that a pull request with a lint error fails CI (ENG-7, ENG-11, ADR-0017)
+    - [ ] F1f-1b gitleaks in CI, full history, version pinned; test: a fake secret in a pull request is blocked (SEC-28, ADR-0017)
+    - [ ] F1f-1g Coverage gate with the TST-1 thresholds (≥ 90% domain + application, ≥ 80% overall) in CI; test: a coverage drop fails (TST-1)
+    - [ ] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
+    - [ ] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
+    - [ ] F1f-1d SAST: Semgrep CE and Bandit in CI, failing on high or critical unless excepted; test: a known-bad pattern is caught (SEC-61, SEC-62)
+    - [ ] F1f-1e Dependency scans: pip-audit and OSV-Scanner from `uv.lock` in CI; test: a known-vulnerable pin is caught (SEC-61, SEC-62)
   - [ ] F1f-2 Pull request template, CHANGELOG and README start (documents only; ENG-12, ENG-15)
   - [ ] F1d Frontend skeleton with strict typing and lint, with a test (ENG-2)
   - [ ] F1e-4c Secrets from Compose secret files (SEC-28): local secrets setup (git-ignored secrets folder and a make target that generates local random secrets), and a test that scans the repository and any compose files and images that exist for secrets. Creates the first Makefile. Before F1e-1, which uses these secret files

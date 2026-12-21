@@ -23,5 +23,5 @@ F1c-2 gitleaks secret scan in pre-commit (F-JG-008, SEC-28, ENG-11, ADR-0017). N
 - `uv run lint-imports`: Contracts: 5 kept, 0 broken.
 - `uv run pytest -q`: 200 passed (Python 3.12.16)
 - Estimate: F-JG-008
-- Pull request: not opened yet
+- Pull request: #13 (merged)
 ## Review         (added by /explain-diff when a human review is done)

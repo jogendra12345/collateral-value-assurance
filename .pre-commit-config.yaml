@@ -1,5 +1,6 @@
 # PLT-007: the backend checks run before every commit (ENG-11).
 # PLT-008: gitleaks scans the staged changes for secrets (SEC-28).
+# PLT-009: actionlint checks the GitHub Actions workflows.
 # The local hooks run the commands of PLT-004, PLT-005 and PLT-006 through
 # `uv run`, so they use the versions locked in backend/uv.lock.
 # Install once per clone: uv sync --directory backend
@@ -39,3 +40,10 @@ repos:
     hooks:
       - id: gitleaks
         language_version: 1.24.11
+  # Official actionlint hook, set up like gitleaks: frozen to the release commit,
+  # built by pre-commit with the Go version in that release's go.mod.
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # frozen: v1.7.12
+    hooks:
+      - id: actionlint
+        language_version: 1.25.0
