@@ -82,6 +82,10 @@ jobs:
       - name: pytest
         run: uv run pytest
 
+      # PLT-011: domain and application together at 90% or more (TST-1).
+      - name: Coverage of domain and application
+        run: uv run coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90
+
   # PLT-010: gitleaks over the whole history (SEC-28, SEC-61), the same release,
   # checksum and command as backend/tests/gitleaks_release.py.
   secrets:

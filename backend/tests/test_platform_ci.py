@@ -19,6 +19,7 @@ from gitleaks_release import (
     release_file_for,
 )
 from hooked_repo import CONFIG, REPO_DIR, git, hook_line, run
+from test_platform_coverage import LAYERS_GATE_COMMAND
 
 WORKFLOW = REPO_DIR / ".github" / "workflows" / "ci.yml"
 ACTIONS = {
@@ -37,6 +38,7 @@ BACKEND_STEPS = [
     "uv run mypy",
     "uv run lint-imports",
     "uv run pytest",
+    LAYERS_GATE_COMMAND,
 ]
 CODE_PATHS = (
     "^(backend/|frontend/|sim_external/|synthetic/"
@@ -117,6 +119,10 @@ BACKEND_JOB = {
         {"name": "mypy", "run": "uv run mypy"},
         {"name": "lint-imports", "run": "uv run lint-imports"},
         {"name": "pytest", "run": "uv run pytest"},
+        {
+            "name": "Coverage of domain and application",
+            "run": LAYERS_GATE_COMMAND,
+        },
     ],
 }
 

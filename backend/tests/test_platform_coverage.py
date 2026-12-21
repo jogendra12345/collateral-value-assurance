@@ -6,12 +6,14 @@ hold one.
 """
 
 import re
+import shlex
 import shutil
 import subprocess
 import tomllib
 from pathlib import Path
 
 import pytest
+import yaml
 from hooked_repo import BACKEND_DIR, REPO_DIR, clean_env
 
 PYTEST_TABLE = {"ini_options": {"addopts": ["--cov", "--cov-report=term-missing"]}}
@@ -152,6 +154,8 @@ def gate_copy(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 def _lines_module(covered: int, missed: int) -> str:
     """`covered` statements run on import (the `def` is one), `missed` never run."""
+    if missed == 0:
+        return "".join(f"v{i} = {i}\n" for i in range(covered))
     body = [f"v{i} = {i}" for i in range(covered - 1)]
     body.append("def never_called():")
     body += [f"    w{i} = {i}" for i in range(missed)]
@@ -166,14 +170,36 @@ def _branches_module(blocks: int) -> str:
     return "\n".join(body) + "\n"
 
 
-def _run_gate(copy: Path, module: str) -> tuple[int, str]:
-    (copy / "src" / "cva" / "probe.py").write_text(module, encoding="utf-8")
+def _write_cva(copy: Path, modules: dict[str, str]) -> None:
+    """Replace the copy's `cva` package with `modules` and a test importing each."""
+    package = copy / "src" / "cva"
+    shutil.rmtree(package)
+    package.mkdir()
+    (package / "__init__.py").write_text("", encoding="utf-8")
+    imports = []
+    for relative, text in modules.items():
+        path = package / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        if path.name != "__init__.py":
+            dotted = ".".join(("cva", *Path(relative).with_suffix("").parts))
+            imports.append(f"    importlib.import_module({dotted!r})")
     (copy / "tests" / "test_probe.py").write_text(
-        "def test_probe() -> None:\n    import cva.probe\n\n    assert cva.probe\n",
+        "import importlib\n\n\ndef test_probe() -> None:\n"
+        + "\n".join(imports or ["    pass"])
+        + "\n",
         encoding="utf-8",
     )
+
+
+def _pytest(copy: Path) -> tuple[int, str]:
     result = _uv(copy, "run", "pytest", "-p", "no:cacheprovider")
     return result.returncode, result.stdout + result.stderr
+
+
+def _run_gate(copy: Path, module: str) -> tuple[int, str]:
+    _write_cva(copy, {"probe.py": module})
+    return _pytest(copy)
 
 
 @pytest.mark.parametrize(
@@ -219,3 +245,115 @@ def test_plt_011_pytest_cov_has_a_lower_bound() -> None:
     requirements = [r for r in dev["dev"] if r.startswith("pytest-cov")]
     assert len(requirements) == 1
     assert re.fullmatch(r"pytest-cov>=\d+(\.\d+)*", requirements[0])
+
+
+# PLT-011 domain + application gate: the backend job's step 11, word for word.
+LAYERS_GATE_COMMAND = (
+    'uv run coverage report --include="src/cva/domain/*,src/cva/application/*" '
+    "--fail-under=90"
+)
+# The same command, split as bash splits it, without `uv run`.
+LAYERS_GATE = tuple(shlex.split(LAYERS_GATE_COMMAND)[2:])
+EMPTY_LAYERS = {"domain/__init__.py": "", "application/__init__.py": ""}
+# Fully covered code outside the two layers, so `uv run pytest` passes its 80% gate.
+PORTS_COVERED = {"ports/__init__.py": "", "ports/probe.py": _lines_module(40, 0)}
+
+
+def _run_layers_gate(copy: Path, modules: dict[str, str]) -> tuple[int, str, str]:
+    """`uv run pytest`, which must pass, then the domain + application command."""
+    _write_cva(copy, {**EMPTY_LAYERS, **PORTS_COVERED, **modules})
+    code, output = _pytest(copy)
+    assert code == 0, output
+    result = _uv(copy, "run", *LAYERS_GATE)
+    return result.returncode, result.stdout + result.stderr, output
+
+
+def test_plt_011_layers_gate_is_the_backend_jobs_step_11() -> None:
+    workflow = yaml.safe_load(
+        (REPO_DIR / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    )
+    steps = workflow["jobs"]["backend"]["steps"]
+    assert steps[-1] == {
+        "name": "Coverage of domain and application",
+        "run": LAYERS_GATE_COMMAND,
+    }
+    assert steps[-2]["run"] == "uv run pytest"
+
+
+@pytest.mark.parametrize(
+    ("modules", "total"),
+    [
+        ({"domain/probe.py": _lines_module(covered=2, missed=2)}, "50.00"),
+        ({"application/probe.py": _lines_module(covered=44, missed=5)}, "89.80"),
+        (
+            {
+                "domain/benchmark/__init__.py": "",
+                "domain/benchmark/probe.py": _lines_module(covered=2, missed=2),
+            },
+            "50.00",
+        ),
+    ],
+    ids=["domain-50", "application-89.80", "domain-subpackage-50"],
+)
+def test_plt_011_layers_below_90_percent_fail(
+    gate_copy: Path, modules: dict[str, str], total: str
+) -> None:
+    code, output, pytest_output = _run_layers_gate(gate_copy, modules)
+    assert "Required test coverage of 80.0% reached." in pytest_output
+    assert code != 0, output
+    assert f"total of {total} is less than fail-under=90.00" in output
+
+
+@pytest.mark.parametrize(
+    ("modules", "total"),
+    [
+        ({}, "100.00%"),
+        ({"application/probe.py": _lines_module(covered=9, missed=1)}, "90.00%"),
+        (
+            {
+                "domain/probe.py": _lines_module(covered=10, missed=0),
+                "application/probe.py": _lines_module(covered=8, missed=2),
+            },
+            "90.00%",
+        ),
+        ({"domain/probe.py": _lines_module(covered=19, missed=1)}, "95.00%"),
+        (
+            {
+                "domain/benchmark/__init__.py": "",
+                "domain/benchmark/probe.py": _lines_module(covered=9, missed=1),
+            },
+            "90.00%",
+        ),
+    ],
+    ids=[
+        "empty-layers",
+        "application-90",
+        "together-90",
+        "domain-95",
+        "domain-subpackage-90",
+    ],
+)
+def test_plt_011_layers_at_or_above_90_percent_or_empty_pass(
+    gate_copy: Path, modules: dict[str, str], total: str
+) -> None:
+    code, output, _ = _run_layers_gate(gate_copy, modules)
+    assert code == 0, output
+    assert re.search(rf"^TOTAL\s.*\s{re.escape(total)}$", output, re.MULTILINE), output
+
+
+def test_plt_011_layers_gate_runs_the_ci_command() -> None:
+    assert LAYERS_GATE == (
+        "coverage",
+        "report",
+        "--include=src/cva/domain/*,src/cva/application/*",
+        "--fail-under=90",
+    )
+
+
+def test_plt_011_layers_gate_fails_with_no_layer_packages(gate_copy: Path) -> None:
+    _write_cva(gate_copy, PORTS_COVERED)
+    code, output = _pytest(gate_copy)
+    assert code == 0, output
+    result = _uv(gate_copy, "run", *LAYERS_GATE)
+    assert result.returncode != 0
+    assert "No data to report." in result.stdout + result.stderr
