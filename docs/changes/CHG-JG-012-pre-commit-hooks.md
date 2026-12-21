@@ -23,5 +23,5 @@ F1c-1 pre-commit with the four backend hooks (F-JG-007, ENG-11, ADR-0017, stack.
 - `uv run pytest -q`: 192 passed (Python 3.12.16)
 - The real repository's `.git/hooks` has no pre-commit hook installed by the tests
 - Estimate: F-JG-007
-- Pull request: not opened yet
+- Pull request: #12 (merged)
 ## Review         (added by /explain-diff when a human review is done)
