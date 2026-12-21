@@ -1,4 +1,6 @@
-"""Tests for specs/platform/spec.md: PLT-004 layer import rules (import-linter contracts).
+"""Tests for specs/platform/spec.md: PLT-004 layer import rules.
+
+The rules between `cva` layers, checked by the import-linter contracts.
 
 Tests that add an import work on a temporary copy of `src/cva`, never on the real tree.
 """
@@ -16,7 +18,9 @@ WIRING = Path("interfaces") / "platform" / "wiring.py"
 
 def _lint_imports(cwd: Path, src_dir: Path) -> subprocess.CompletedProcess[str]:
     lint_imports = shutil.which("lint-imports")
-    assert lint_imports is not None, "lint-imports must be on PATH (run the tests with `uv run pytest`)"
+    assert lint_imports is not None, (
+        "lint-imports must be on PATH (run the tests with `uv run pytest`)"
+    )
     env = {**os.environ, "PYTHONPATH": str(src_dir)}
     return subprocess.run(
         [lint_imports, "--no-cache", "--no-logo", str(cwd / "pyproject.toml")],
@@ -72,7 +76,10 @@ def test_plt_004_unchanged_copy_keeps_every_contract(tree_copy: Path) -> None:
         (Path("adapters") / "bad.py", "import cva.application"),
         (Path("adapters") / "bad.py", "import cva.interfaces"),
         (Path("interfaces") / "bad.py", "import cva.adapters"),
-        (Path("interfaces") / "platform" / "other.py", "from cva.adapters import __name__ as _"),
+        (
+            Path("interfaces") / "platform" / "other.py",
+            "from cva.adapters import __name__ as _",
+        ),
     ],
 )
 def test_plt_004_forbidden_import_between_layers_is_caught(
@@ -98,16 +105,26 @@ def test_plt_004_wiring_may_import_an_adapters_submodule(tree_copy: Path) -> Non
 
 
 def test_plt_004_platform_package_init_may_not_import_adapters(tree_copy: Path) -> None:
-    _add_module(tree_copy, Path("interfaces") / "platform" / "__init__.py", "import cva.adapters")
+    _add_module(
+        tree_copy,
+        Path("interfaces") / "platform" / "__init__.py",
+        "import cva.adapters",
+    )
     result = _lint_imports(tree_copy, tree_copy / "src")
     assert result.returncode != 0, result.stdout
     assert "BROKEN" in result.stdout
 
 
-def test_plt_004_allowed_imports_between_layers_keep_the_contracts(tree_copy: Path) -> None:
+def test_plt_004_allowed_imports_between_layers_keep_the_contracts(
+    tree_copy: Path,
+) -> None:
     _add_module(tree_copy, Path("ports") / "ok.py", "import cva.domain")
-    _add_module(tree_copy, Path("application") / "ok.py", "import cva.domain\nimport cva.ports")
-    _add_module(tree_copy, Path("adapters") / "ok.py", "import cva.domain\nimport cva.ports")
+    _add_module(
+        tree_copy, Path("application") / "ok.py", "import cva.domain\nimport cva.ports"
+    )
+    _add_module(
+        tree_copy, Path("adapters") / "ok.py", "import cva.domain\nimport cva.ports"
+    )
     _add_module(
         tree_copy,
         Path("interfaces") / "ok.py",
