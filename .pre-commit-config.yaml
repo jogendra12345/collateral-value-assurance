@@ -1,6 +1,7 @@
 # PLT-007: the backend checks run before every commit (ENG-11).
-# Each hook runs a "Checked by" command of PLT-004, PLT-005 or PLT-006 through
-# `uv run`, so it uses the versions locked in backend/uv.lock.
+# PLT-008: gitleaks scans the staged changes for secrets (SEC-28).
+# The local hooks run the commands of PLT-004, PLT-005 and PLT-006 through
+# `uv run`, so they use the versions locked in backend/uv.lock.
 # Install once per clone: uv sync --directory backend
 #                         uv run --directory backend pre-commit install
 repos:
@@ -30,3 +31,11 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+  # Official gitleaks hook, frozen to the release commit. pre-commit downloads the
+  # Go version in language_version (the one in that release's go.mod) and builds
+  # gitleaks once, then caches it.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # frozen: v8.30.1
+    hooks:
+      - id: gitleaks
+        language_version: 1.24.11

@@ -1,5 +1,5 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7, ENG-11; PLT-001 to PLT-007
+Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7, ENG-11, SEC-28; PLT-001 to PLT-008
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
@@ -138,7 +138,7 @@ Before every commit, the backend checks SHALL run and block the commit if any fa
   - `uv run --directory backend lint-imports`
 - The hooks run these commands only. The PLT-004 outside-library import check and the configuration checks of PLT-005 and PLT-006 (for example no `noqa`, no `# type: ignore`) are pytest tests; they run in CI from F1f-1, not before each commit.
 - The hooks run on every commit, whichever files it changes (`always_run: true`). pre-commit sets aside unstaged changes to tracked files while the hooks run, but each command checks the whole of `backend/`, so files under `backend/` that were never added to git are checked too: a broken untracked file blocks an unrelated commit.
-- The secret scan (gitleaks, SEC-28) is added to the same file in F1c-2.
+- The secret scan (gitleaks, SEC-28) is in the same file (PLT-008).
 - **Install (once per clone):** from the repo root, `uv sync --directory backend` and then `uv run --directory backend pre-commit install`. `uv` must be on `PATH`. To run the hooks without committing: `uv run --directory backend pre-commit run --all-files`.
 - Hooks can be skipped locally (`git commit --no-verify`); CI runs the same checks from F1f-1, so a skipped hook is still caught before merge.
 - **Checked by:** a PLT-007 test that installs the hooks in a temporary git repository holding a copy of `.pre-commit-config.yaml` and `backend/`, and commits there.
@@ -163,6 +163,28 @@ Before every commit, the backend checks SHALL run and block the commit if any fa
 - WHEN a developer commits
 - THEN the lint-imports hook fails and the commit is not made
 
+## PLT-008 Secret scan before commit
+Before every commit, gitleaks SHALL scan the staged changes for secrets and block the commit if it finds one (SEC-28, ENG-11, ADR-0017, stack.md).
+- `.pre-commit-config.yaml` uses the official gitleaks hook repository, `https://github.com/gitleaks/gitleaks`, hook `gitleaks`, with `rev` frozen to the commit of release v8.30.1 (`83d9cd684c87d95d656c1458ef04895a7f1cbd8e`, tag in a comment) and `language_version: 1.24.11`, the Go version in that release's `go.mod`. pre-commit downloads that Go version and builds that gitleaks version itself, so no Go install is needed and every machine runs the same gitleaks.
+- The hook runs as the gitleaks repository defines it: `gitleaks git --pre-commit --redact --staged --verbose`. It scans only the staged changes, and `--redact` keeps the secret's value out of the output (CLAUDE.md: never log secrets).
+- gitleaks' default rules, with no allowlist: no `.gitleaks.toml`, no `.gitleaksignore` and no inline allow comments (the word gitleaks, a colon and the word allow, written together) anywhere in the repository, because each one tells gitleaks to skip a finding.
+- **First commit after install:** pre-commit downloads Go and builds gitleaks once (a few minutes, network needed), then reuses it from its cache (`~/.cache/pre-commit`).
+- **Updating gitleaks:** change `rev` to the new release's commit, the tag comment and `language_version` to that release's `go.mod` Go version, in one change.
+- CI scans the history with gitleaks from F1f-1 (ADR-0017); scanning compose files and images is F1e-4c.
+- **Checked by:** a PLT-008 test that commits in the same temporary git repository as PLT-007, with the hooks installed.
+### Scenario: secret in a commit
+- GIVEN the hooks are installed and a staged change contains a secret that matches a gitleaks default rule
+- WHEN a developer commits
+- THEN the gitleaks hook fails, the output shows the secret only as REDACTED, and the commit is not made
+### Scenario: clean commit
+- GIVEN the hooks are installed and a staged change contains no secret
+- WHEN a developer commits
+- THEN the gitleaks hook passes
+### Scenario: scan weakened
+- GIVEN the gitleaks entry in `.pre-commit-config.yaml` differs from the above, or a `.gitleaks.toml`, a `.gitleaksignore` or an inline allow comment is added
+- WHEN the tests run
+- THEN the PLT-008 test fails
+
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
@@ -171,3 +193,4 @@ Before every commit, the backend checks SHALL run and block the commit if any fa
 - CHG-JG-010 2026-12-21: added PLT-005 lint, format and complexity (ruff; ENG-3, F1b-1); PLT-001 development dependencies now include ruff; Source line adds ENG-3; Related ADRs add ADR-0017; after review: per-file `noqa` forms and other ruff configuration files banned, and formatter suppressions banned (product owner decision)
 - CHG-JG-011 2026-12-21: added PLT-006 strict type checking (mypy; ENG-1, F1b-2); PLT-001 development dependencies now include mypy; Source line adds ENG-1; `.pyi` stubs banned in `domain` and `application` (product owner decision after review)
 - CHG-JG-012 2026-12-21: added PLT-007 pre-commit hooks (ENG-11, F1c-1); PLT-001 development dependencies now include pre-commit; Source line adds ENG-11; after review: the hooks run only the commands (the pytest checks run in CI), untracked files under `backend/` are checked too, and format and import-rule scenarios added
+- CHG-JG-013 2026-12-21: added PLT-008 secret scan before commit (gitleaks; SEC-28, F1c-2); PLT-007 points to PLT-008; Source line adds SEC-28
