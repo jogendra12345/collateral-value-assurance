@@ -1,12 +1,12 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, SEC-28, SEC-61; PLT-001 to PLT-010
+Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, SEC-28, SEC-61, TST-1; PLT-001 to PLT-011
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
 The backend SHALL be one Python project in `backend/`, defined by `backend/pyproject.toml`, pinned to Python 3.12, with its dependencies locked in a committed `backend/uv.lock` (ADR-0002, ADR-0007, stack.md).
 - `requires-python` allows Python 3.12 only, and `backend/.python-version` names 3.12.
 - The package is `cva`, in `backend/src/cva/`; tests live in `backend/tests/`.
-- The project has no runtime dependencies yet. The development dependencies are pytest, import-linter, ruff, mypy and pre-commit (stack.md, ADR-0001, ADR-0017).
+- The project has no runtime dependencies yet. The development dependencies are pytest, pytest-cov, import-linter, ruff, mypy and pre-commit (stack.md, ADR-0001, ADR-0017).
 ### Scenario: normal case
 - GIVEN a clean checkout and `uv` installed
 - WHEN a developer runs `uv sync --locked` and then `uv run pytest` in `backend/`
@@ -199,8 +199,8 @@ On every pull request and every push to `main`, CI SHALL run the backend checks,
   7. `uv run ruff format --check` (PLT-005)
   8. `uv run mypy` (PLT-006)
   9. `uv run lint-imports` (PLT-004)
-  10. `uv run pytest` (PLT-001; it also runs every pytest-based check, including PLT-004's outside-library check and the PLT-005/PLT-006 configuration checks)
-- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history is the `secrets` job (PLT-010, F1f-1b); the coverage gate (F1f-1g), Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
+  10. `uv run pytest` (PLT-001; it measures coverage and fails below the PLT-011 gate; it also runs every pytest-based check, including PLT-004's outside-library check and the PLT-005/PLT-006 configuration checks)
+- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history is the `secrets` job (PLT-010, F1f-1b); the domain + application part of the coverage gate (F1f-1g-2; the overall gate is PLT-011), Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
 - Every third-party action, in every job of every workflow in `.github/workflows/`, is pinned to a full 40-character commit SHA, with its release tag in a comment (ADR-0017): `actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2, `actions/cache` v6.1.0.
 - The workflow's jobs are exactly `spec-check`, `backend` and `secrets` (PLT-010).
 - The `spec-check` job stays and runs on pull requests only, because it compares the branch with its base. `CODE_PATHS` adds `config/`, `prompts/`, `deploy/`, `perf/` and `quality/` (ADR-0007 repository layout; `quality/` holds the ADR-0017 quality-report script), and its comment points to the ADR-0007 repository layout (it said CVA-SPEC.md §8.6, which does not exist). Its `actions/checkout` uses the same pinned SHA as the `backend` job.
@@ -272,6 +272,31 @@ The whole git history of a repository SHALL be scannable for secrets with the of
 - WHEN the tests run
 - THEN a PLT-010 test fails
 
+## PLT-011 Coverage measured, overall gate
+Every `uv run pytest` in `backend/` SHALL measure the coverage of `backend/src/cva`, with branches, and fail when the total for all of `cva` is below 80% (TST-1, ADR-0017, stack.md). The ≥ 90% gate for domain and application together is F1f-1g-2.
+- **Tool:** pytest-cov (MIT), which runs coverage.py (Apache-2.0), as a development dependency with a lower bound (`>=`), as pytest is, locked in `backend/uv.lock`.
+- **Configuration, only in `backend/pyproject.toml`** (no `.coveragerc`, `setup.cfg`, `tox.ini`, `pytest.ini`, `.pytest.ini`, `pytest.toml` or `.pytest.toml`; pytest reads each of these before `pyproject.toml`, even an empty one, which would drop the `addopts` below):
+  - `[tool.pytest.ini_options]`: `addopts = ["--cov", "--cov-report=term-missing"]`, so a plain `uv run pytest`, and so the backend CI job's pytest step (PLT-009), measures coverage and prints the missed lines.
+  - `[tool.coverage.run]`: `source_pkgs = ["cva"]` (the `cva` package from `src/`, not the tests; a module no test imports counts as 0%), `branch = true`.
+  - `[tool.coverage.report]`: `fail_under = 80`, `precision = 2`. coverage.py compares the total rounded to `precision` decimals with `fail_under`; with its default of 0 decimals, 79.5% would round to 80 and pass.
+- **No exclusion settings and no pragmas:** the coverage configuration has no `exclude_lines`, `exclude_also`, `omit`, `partial_branches` or any other setting beyond those above, and the code in `backend/src/cva` has no coverage exclusion pragmas (`# pragma: no cover`, `# pragma: no branch`, with or without the colon, in any spacing and in any case: stricter than coverage.py, which recognises each word only in lower or upper case), because each removes code from the count, as `# noqa` does for ruff (PLT-005). coverage.py's three built-in defaults apply: function bodies that are only `...`, `if TYPE_CHECKING:` blocks, and the never-taken branch of constant `while True:` / `if True:` conditions — none of them can hide code that runs.
+- `.coverage` (coverage.py's data file) is listed in `.gitignore`.
+- **Running a few tests:** a run of only some tests also checks the 80% total and can fail; add `--no-cov` for such runs. The pre-commit hooks (PLT-007) do not run pytest.
+- On 2026-12-21 the coverage of `cva` is 100% (22 statements, no branches).
+- **Checked by:** PLT-011 tests: the configuration above is exactly in `backend/pyproject.toml` (its `[tool.coverage]` and `[tool.pytest]` tables hold nothing else, so any exclusion, omit or other setting fails) and in no other file (`.coveragerc`, `setup.cfg`, `tox.ini`, `pytest.ini`, `.pytest.ini`, `pytest.toml`, `.pytest.toml` in `backend/`); the pytest-cov requirement has a `>=` lower bound; each pragma form is detected in a temporary copy, and `backend/src/cva` has none (the test builds the pragma strings when it runs); on a temporary copy (the real `pyproject.toml` and `uv.lock`, with its own small `src/cva` and tests, run with no coverage variables from the outer run), `uv run pytest` fails when `cva` is below 80%, including at 79.59%, and when the lines are covered but the branches bring the total below 80%, and passes at exactly 80% and above.
+### Scenario: coverage below the gate
+- GIVEN the tests leave the total coverage of `cva`, lines and branches together, below 80%
+- WHEN `uv run pytest` runs, locally or in the backend CI job
+- THEN it fails and names the required 80%
+### Scenario: coverage at or above the gate
+- GIVEN the total coverage of `cva` is 80% or more
+- WHEN `uv run pytest` runs
+- THEN the coverage gate passes
+### Scenario: gate weakened
+- GIVEN the coverage configuration differs from the above (for example a lower `fail_under`, fewer decimals, branches off, a source other than `cva`, or coverage switched off in `addopts`), is set in another file, or an exclusion pragma is added
+- WHEN the tests run
+- THEN a PLT-011 test fails
+
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
@@ -284,3 +309,4 @@ The whole git history of a repository SHALL be scannable for secrets with the of
 - CHG-JG-014 2026-12-21: added PLT-009 backend checks in CI (§19, ENG-7, ENG-9, F1f-1a); actionlint through its official pre-commit hook; PLT-007 and PLT-008 name it; Source line adds §19 and ENG-9; "from F1f-1" references now name F1f-1a or F1f-1b
 - CHG-JG-015 2026-12-21: added PLT-010 full-history secret scan with the checksum-verified gitleaks release (SEC-28, SEC-61, F1f-1b-1), run with every `GITLEAKS_` environment variable removed; PLT-008 notes that the hook uses the committer's environment and the CI scan is the gate; Source line adds SEC-61
 - CHG-JG-016 2026-12-21: PLT-010 adds the CI job `secrets` (F1f-1b-2): pinned checkout with full history, checksum-checked download, only `gitleaks` extracted, run with `env -i`; PLT-009 lists the workflow's three jobs
+- CHG-JG-017 2026-12-21: added PLT-011 coverage measured with the overall 80% gate (TST-1, F1f-1g-1); PLT-001 adds pytest-cov; PLT-009's pytest step runs the gate; Source line adds TST-1

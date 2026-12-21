@@ -12,13 +12,14 @@ F1f-1b-2 secrets job in CI (F-JG-011, SEC-28, SEC-61, PLT-010): add job `secrets
 - [x] `secrets` job in `ci.yml`: id and name `secrets`, `ubuntu-latest`, checkout at the PLT-009 SHA with `fetch-depth: 0`, one `shell: bash` step with exactly PLT-010's five lines
 - [x] Tests in `backend/tests/test_platform_ci.py`: `test_plt_010_secrets_job_matches_the_spec` (workflow keys, triggers, permissions; whole job equal, the script built from the helper's URL, file name, program name, checksums path and command), `test_plt_010_secrets_job_checks_before_it_extracts_and_runs` (curl → grep/sha256sum → tar → env -i), `test_plt_010_secrets_job_has_no_gitleaks_variable` (no `GITLEAKS_` in the workflow file, no `env` on the job or its steps); PLT-009 job set now `spec-check`, `backend`, `secrets`; actionlint passes (PLT-009 test)
 - [x] Reviewer: PLT-010 test now also checks the workflow's triggers and permissions and scans the whole workflow file for `GITLEAKS_`; program name taken from the helper; stale PLT-009 sentence fixed
-- [ ] Proof: this pull request's `secrets` run on the real history passes
+- [x] Proof: this pull request's `secrets` run on the real history passes
 ## Proof          tests run, pull request link
 - `uv run --directory backend pre-commit run --all-files`: all six hooks Passed
 - `uv run mypy`: Success: no issues found in 14 source files
 - `uv run ruff check`: All checks passed!; `uv run ruff format --check`: 38 files already formatted
 - `uv run lint-imports`: Contracts: 5 kept, 0 broken.
 - `uv run pytest -q`: 231 passed (Windows)
+- Proof on GitHub, pull request #17 (run 50799509294): `secrets` passed; log `gitleaks_8.30.1_linux_x64.tar.gz: OK` (checksum before extraction), 30 commits scanned, no leaks found; `backend` passed (231 passed); `spec-check` passed. After merge, the `main` ruleset requires `backend`, `spec-check` and `secrets`.
 - Estimate: F-JG-011
-- Pull request: not opened yet
+- Pull request: #17 (merged)
 ## Review         (added by /explain-diff when a human review is done)

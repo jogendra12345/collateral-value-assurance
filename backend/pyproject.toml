@@ -15,6 +15,7 @@ dev = [
     "mypy==2.5.0",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff==0.17.8",
 ]
 
@@ -68,3 +69,17 @@ type = "forbidden"
 source_modules = ["cva.interfaces"]
 forbidden_modules = ["cva.adapters"]
 allowed_imports = ["cva.interfaces.platform.wiring -> cva.adapters", "cva.interfaces.platform.wiring -> cva.adapters.**"]
+
+# PLT-011: every `uv run pytest` measures coverage of src/cva with branches and
+# fails below 80% for all of cva (TST-1). No exclusion settings and no pragmas;
+# only coverage.py's built-in defaults apply (see PLT-011).
+[tool.pytest.ini_options]
+addopts = ["--cov", "--cov-report=term-missing"]
+
+[tool.coverage.run]
+source_pkgs = ["cva"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+precision = 2
