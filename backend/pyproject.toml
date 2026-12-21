@@ -11,5 +11,40 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.18",
     "pytest>=9.2.0",
 ]
+
+[tool.importlinter]
+root_package = "cva"
+
+[[tool.importlinter.contracts]]
+name = "PLT-004 domain imports nothing else from cva"
+type = "forbidden"
+source_modules = ["cva.domain"]
+forbidden_modules = ["cva.ports", "cva.application", "cva.adapters", "cva.interfaces"]
+
+[[tool.importlinter.contracts]]
+name = "PLT-004 ports imports only domain"
+type = "forbidden"
+source_modules = ["cva.ports"]
+forbidden_modules = ["cva.application", "cva.adapters", "cva.interfaces"]
+
+[[tool.importlinter.contracts]]
+name = "PLT-004 application imports only domain and ports"
+type = "forbidden"
+source_modules = ["cva.application"]
+forbidden_modules = ["cva.adapters", "cva.interfaces"]
+
+[[tool.importlinter.contracts]]
+name = "PLT-004 adapters imports only ports and domain"
+type = "forbidden"
+source_modules = ["cva.adapters"]
+forbidden_modules = ["cva.application", "cva.interfaces"]
+
+[[tool.importlinter.contracts]]
+name = "PLT-004 only cva.interfaces.platform.wiring imports cva.adapters"
+type = "forbidden"
+source_modules = ["cva.interfaces"]
+forbidden_modules = ["cva.adapters"]
+allowed_imports = ["cva.interfaces.platform.wiring -> cva.adapters", "cva.interfaces.platform.wiring -> cva.adapters.**"]

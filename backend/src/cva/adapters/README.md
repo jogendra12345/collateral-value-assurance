@@ -3,6 +3,6 @@ Layer of the CVA backend (CVA-SPEC §8.2, ADR-0001).
 
 **Contains:** `simulated_*` and `prod_*` implementations, repositories, storage, queue …
 
-**Imports:** dependencies point inward only: interfaces → application → domain; adapters implement ports (§8.2). The exact rule for each layer is set by the import-linter contracts in F1a-2 (ENG-7).
+**Imports:** dependencies point inward only: interfaces → application → domain; adapters implement ports (§8.2). `adapters` imports `cva.ports` and `cva.domain`; libraries in `stack.md`. FastAPI and SQLAlchemy appear only here and in `cva.interfaces`. (D-21, PLT-004; layer rules checked by import-linter, outside-library rules from F1a-2b).
 
 Feature modules (M1–M6, ingestion, platform) are packages inside this layer, for example `cva/adapters/benchmark/`, never directly under `cva`. Empty in this version of the skeleton (CHG-JG-006).
