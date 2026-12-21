@@ -21,5 +21,5 @@ F1f-1b-1 (F-JG-010, SEC-28, SEC-61, ADR-0017): a test helper that downloads the 
 - `uv run lint-imports`: Contracts: 5 kept, 0 broken.
 - `uv run pytest -q`: 228 passed (Python 3.12.16, Windows); the `GITLEAKS_` test was shown failing before the variables were removed
 - Estimate: F-JG-010
-- Pull request: not opened yet
+- Pull request: #16 (merged)
 ## Review         (added by /explain-diff when a human review is done)
