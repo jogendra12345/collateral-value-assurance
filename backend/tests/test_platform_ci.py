@@ -11,6 +11,13 @@ from typing import Any
 
 import pytest
 import yaml
+from gitleaks_release import (
+    CHECKSUMS,
+    COMMAND,
+    RELEASE_URL,
+    program_for,
+    release_file_for,
+)
 from hooked_repo import CONFIG, REPO_DIR, git, hook_line, run
 
 WORKFLOW = REPO_DIR / ".github" / "workflows" / "ci.yml"
@@ -125,7 +132,7 @@ def test_plt_009_workflow_triggers_and_permissions() -> None:
         "push": {"branches": ["main"]},
     }
     assert workflow["permissions"] == {"contents": "read"}
-    assert set(workflow["jobs"]) == {"spec-check", "backend"}
+    assert set(workflow["jobs"]) == {"spec-check", "backend", "secrets"}
 
 
 def test_plt_009_backend_job_runs_the_checks_in_order() -> None:
@@ -213,3 +220,65 @@ def test_plt_009_broken_workflow_is_caught_by_actionlint(repo: Path) -> None:
     code, output = _actionlint(repo)
     assert code != 0, output
     assert hook_line(output, ACTIONLINT_HOOK_NAME).endswith("Failed"), output
+
+
+def _secrets_script() -> str:
+    """PLT-010's script, built from the test helper's URL, file name and command."""
+    name = release_file_for("Linux", "x86_64")
+    checksums = CHECKSUMS.relative_to(REPO_DIR).as_posix()
+    program = program_for(name)
+    return "\n".join(
+        [
+            "set -euo pipefail",
+            "curl --fail --location --proto '=https' --proto-redir '=https' "
+            f"--output {name} {RELEASE_URL}{name}",
+            f"grep ' {name}$' {checksums} | sha256sum --check --strict -",
+            f"tar -xzf {name} {program}",
+            f'env -i PATH="$PATH" HOME="$HOME" ./{program} ' + " ".join(COMMAND),
+            "",
+        ]
+    )
+
+
+def test_plt_010_secrets_job_matches_the_spec() -> None:
+    workflow = _workflow()
+    # The triggers and permissions the job runs under (PyYAML reads `on` as True).
+    assert set(workflow) == {"name", True, "permissions", "jobs"}
+    assert set(workflow[True]) == {"pull_request", "push"}
+    assert workflow[True]["push"] == {"branches": ["main"]}
+    assert workflow["permissions"] == {"contents": "read"}
+    job = workflow["jobs"]["secrets"]
+    assert job == {
+        "name": "secrets",
+        "runs-on": "ubuntu-latest",
+        "steps": [
+            {
+                "name": "Check out the repository with its whole history",
+                "uses": _uses("actions/checkout"),
+                "with": {"fetch-depth": 0},
+            },
+            {
+                "name": "Scan the whole history with gitleaks",
+                "shell": "bash",
+                "run": _secrets_script(),
+            },
+        ],
+    }
+
+
+def test_plt_010_secrets_job_checks_before_it_extracts_and_runs() -> None:
+    lines = _workflow()["jobs"]["secrets"]["steps"][1]["run"].splitlines()
+    order = ["curl ", "grep ", "tar ", "env -i "]
+    starts = [
+        next(i for i, line in enumerate(lines) if line.startswith(o)) for o in order
+    ]
+    assert starts == sorted(starts)
+    assert "sha256sum --check --strict -" in lines[starts[1]]
+
+
+def test_plt_010_secrets_job_has_no_gitleaks_variable() -> None:
+    workflow = _workflow()
+    job = workflow["jobs"]["secrets"]
+    assert "GITLEAKS_" not in WORKFLOW.read_text(encoding="utf-8")
+    assert "env" not in job
+    assert all("env" not in step for step in job["steps"])

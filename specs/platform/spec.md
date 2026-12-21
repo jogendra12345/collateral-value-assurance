@@ -200,8 +200,9 @@ On every pull request and every push to `main`, CI SHALL run the backend checks,
   8. `uv run mypy` (PLT-006)
   9. `uv run lint-imports` (PLT-004)
   10. `uv run pytest` (PLT-001; it also runs every pytest-based check, including PLT-004's outside-library check and the PLT-005/PLT-006 configuration checks)
-- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history (F1f-1b), the coverage gate (F1f-1g), Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
+- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history is the `secrets` job (PLT-010, F1f-1b); the coverage gate (F1f-1g), Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
 - Every third-party action, in every job of every workflow in `.github/workflows/`, is pinned to a full 40-character commit SHA, with its release tag in a comment (ADR-0017): `actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2, `actions/cache` v6.1.0.
+- The workflow's jobs are exactly `spec-check`, `backend` and `secrets` (PLT-010).
 - The `spec-check` job stays and runs on pull requests only, because it compares the branch with its base. `CODE_PATHS` adds `config/`, `prompts/`, `deploy/`, `perf/` and `quality/` (ADR-0007 repository layout; `quality/` holds the ADR-0017 quality-report script), and its comment points to the ADR-0007 repository layout (it said CVA-SPEC.md §8.6, which does not exist). Its `actions/checkout` uses the same pinned SHA as the `backend` job.
 - actionlint checks the workflow, through its official pre-commit hook in `.pre-commit-config.yaml`, set up exactly like gitleaks (PLT-008): repository `https://github.com/rhysd/actionlint`, hook `actionlint`, `rev` frozen to the commit of release v1.7.12 (`914e7df21a07ef503a81201c76d2b11c789d3fca`, tag in a comment) and `language_version: 1.25.0`, the Go version in that release's `go.mod`. pre-commit builds it once and caches it. The hook runs before every commit that changes a file in `.github/workflows/`. actionlint also runs shellcheck on `run:` scripts when shellcheck is installed; it is installed on GitHub's Ubuntu runners but may not be on a developer's machine.
 - **Branch protection (ENG-9):** the repository owner marks `backend` and `spec-check` as required status checks on `main` in the GitHub settings; this setting is not in the repository.
@@ -220,15 +221,32 @@ On every pull request and every push to `main`, CI SHALL run the backend checks,
 - THEN a PLT-009 test fails
 
 ## PLT-010 Full-history secret scan
-The whole git history of a repository SHALL be scannable for secrets with the official gitleaks release, the same version as the pre-commit hook (PLT-008), checked against pinned SHA-256 checksums before it runs (SEC-28, SEC-61, ADR-0017). F1f-1b-1 proves the scan with tests; F1f-1b-2 runs it in CI on this repository.
+The whole git history of a repository SHALL be scannable for secrets with the official gitleaks release, the same version as the pre-commit hook (PLT-008), checked against pinned SHA-256 checksums before it runs (SEC-28, SEC-61, ADR-0017). F1f-1b-1 proves the scan with tests; F1f-1b-2 runs it in CI on this repository's whole history, as the `secrets` job.
 - **Pinned checksums:** `.github/gitleaks/gitleaks_8.30.1_checksums.txt` holds, unchanged, the two lines of the release's published `gitleaks_8.30.1_checksums.txt` for `gitleaks_8.30.1_linux_x64.tar.gz` and `gitleaks_8.30.1_windows_x64.zip`, so `sha256sum --check` can read it. The version in its name is PLT-008's (v8.30.1).
 - **Download:** from `https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/`, the file for the machine running the scan: Linux x86-64 → `gitleaks_8.30.1_linux_x64.tar.gz`, Windows x86-64 → `gitleaks_8.30.1_windows_x64.zip`. On any other platform the scan stops with an error naming the supported ones; it is not skipped.
 - **Checksum first:** the downloaded file's SHA-256 is compared with the pinned one before the file is opened. On a mismatch the scan stops with an error, and nothing is extracted or run. Only the `gitleaks` (or `gitleaks.exe`) program is extracted from the archive, found by that exact name at the top of the archive, and its bytes are written to a fixed file name chosen by the helper inside the temporary folder, never to the path stored in the archive; a member with any other path (for example `../x`) is not used.
 - **Command:** `gitleaks git --redact --verbose`, run in the repository's root folder, the same flags as the PLT-008 hook without its staged-only ones: every non-merge commit on every branch git has, gitleaks' default rules, no allowlist (PLT-008), `--redact` so a secret's value never appears in the output (CLAUDE.md: never log secrets), and `--verbose` so each finding is printed with its rule, file and commit (and the commit's author, already public in the history). Exit code 0 means no leaks; 1 means a leak was found. The tests and the F1f-1b-2 CI job use exactly this command.
-- **No gitleaks settings from the environment:** the scan runs with every environment variable whose name starts with `GITLEAKS_` removed, because gitleaks reads a custom config (and so an allowlist) from some of them, for example `GITLEAKS_CONFIG`. The test helper removes them; the F1f-1b-2 CI job sets none.
+- **No gitleaks settings from the environment:** the scan runs with every environment variable whose name starts with `GITLEAKS_` removed, because gitleaks reads a custom config (and so an allowlist) from some of them, for example `GITLEAKS_CONFIG`. The test helper removes them; the CI job runs gitleaks with an empty environment apart from `PATH` and `HOME`, and sets no `GITLEAKS_` variable anywhere.
 - The tests download the release once per test session into pytest's temporary folder, with no cache in the repository; network access is needed, as for PLT-007 and PLT-008.
-- **Updating gitleaks:** replace the checksums file (new name, the new release's two lines) in the same change as PLT-008's `rev`, tag comment and `language_version`.
-- **Checked by:** PLT-010 tests: the checksums file is exactly the two published lines and its version is PLT-008's tag; a file whose SHA-256 differs is refused before extraction; an archive whose program member has another path (for example `../gitleaks`) is not used and nothing is written outside the temporary folder; on a temporary git repository, with the downloaded gitleaks, a fake secret in an earlier commit that a later commit deletes is found (exit code 1, rule `github-pat`, the earlier commit's hash, `REDACTED`, and the secret's value absent from the output), and a clean history passes (exit code 0); with `GITLEAKS_CONFIG` set to a config that allowlists everything, the deleted secret is still found. The fake secret is built when the test runs, never written in a file in this repository.
+- **CI job `secrets` (F1f-1b-2):** in `.github/workflows/ci.yml`, on the same triggers as `backend` (every pull request and every push to `main`) and under the workflow's `permissions: contents: read`. Id and name both `secrets`, so it can be a required status check; on `ubuntu-latest`; no cache for the program, which is downloaded on every run. Its steps, in this order:
+  1. check out the repository with `actions/checkout` at the same pinned SHA as the other jobs (PLT-009), with `fetch-depth: 0`, so every branch and commit is there
+  2. one named step, `shell: bash`, whose script is exactly these lines, run in the repository's root folder:
+     ```
+     set -euo pipefail
+     curl --fail --location --proto '=https' --proto-redir '=https' --output gitleaks_8.30.1_linux_x64.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+     grep ' gitleaks_8.30.1_linux_x64.tar.gz$' .github/gitleaks/gitleaks_8.30.1_checksums.txt | sha256sum --check --strict -
+     tar -xzf gitleaks_8.30.1_linux_x64.tar.gz gitleaks
+     env -i PATH="$PATH" HOME="$HOME" ./gitleaks git --redact --verbose
+     ```
+  - `curl --fail` stops on an HTTP error; `--proto '=https'` and `--proto-redir '=https'` allow HTTPS only, also on the release's redirect to GitHub's download host.
+  - `sha256sum --check --strict` runs before `tar`; if the line is missing (`grep` fails, `pipefail`) or the hash differs, the step stops and nothing is extracted or run.
+  - `tar` extracts only the member named `gitleaks`, which the release puts at the top of the archive, to `./gitleaks`; the archive's other files are not extracted. The downloaded files are not committed; `gitleaks git` scans commits, not the working folder.
+  - `env -i` starts gitleaks with an empty environment except `PATH` and `HOME`, so no `GITLEAKS_` variable, or any other, reaches it.
+  - The URL, file name, version and command are the ones in the test helper (`backend/tests/gitleaks_release.py`), so CI and the tests run the same gitleaks the same way.
+- **Proof on GitHub:** the `secrets` job of the pull request that adds it scans this repository's real history and must pass; there is no throwaway pull request with a secret, because the history tests already prove a secret is found.
+- **Branch protection (ENG-9):** after merge, the repository owner adds `secrets` to the required status checks of the `main` ruleset; this setting is not in the repository.
+- **Updating gitleaks:** replace the checksums file (new name, the new release's two lines) in the same change as PLT-008's `rev`, tag comment and `language_version`, and the version and file name in the test helper and the `secrets` job.
+- **Checked by:** PLT-010 tests: the checksums file is exactly the two published lines and its version is PLT-008's tag; a file whose SHA-256 differs is refused before extraction; an archive whose program member has another path (for example `../gitleaks`) is not used and nothing is written outside the temporary folder; on a temporary git repository, with the downloaded gitleaks, a fake secret in an earlier commit that a later commit deletes is found (exit code 1, rule `github-pat`, the earlier commit's hash, `REDACTED`, and the secret's value absent from the output), and a clean history passes (exit code 0); with `GITLEAKS_CONFIG` set to a config that allowlists everything, the deleted secret is still found; the `secrets` job is exactly as above (triggers and permissions from the workflow, id, name, runner, the pinned checkout with `fetch-depth: 0`, one bash step with exactly those lines, built from the helper's URL, file name and command, so the checksum check comes before `tar` and `env -i` before `./gitleaks`), and the text `GITLEAKS_` appears nowhere in the job; actionlint passes on the workflow (PLT-009). The fake secret is built when the test runs, never written in a file in this repository.
 ### Scenario: secret deleted from the latest version but still in history
 - GIVEN a repository where one commit adds a secret matching a gitleaks default rule and a later commit deletes it
 - WHEN `gitleaks git --redact --verbose` runs in it
@@ -245,8 +263,12 @@ The whole git history of a repository SHALL be scannable for secrets with the of
 - GIVEN the downloaded file's SHA-256 differs from the pinned checksum
 - WHEN the scan prepares gitleaks
 - THEN it stops with an error and nothing is extracted or run
+### Scenario: secret scan in CI
+- GIVEN a pull request, or a push to `main`
+- WHEN CI runs
+- THEN the `secrets` job scans the whole history with the checked gitleaks and fails if it finds a secret; with `secrets` required in the ruleset, the pull request cannot be merged
 ### Scenario: pins weakened
-- GIVEN the checksums file differs from the release's published lines, or its version differs from PLT-008's tag
+- GIVEN the checksums file differs from the release's published lines, its version differs from PLT-008's tag, or the `secrets` job differs from the above (for example the checksum check moved after `tar`, `env -i` removed, a `GITLEAKS_` variable added, or a shorter checkout history)
 - WHEN the tests run
 - THEN a PLT-010 test fails
 
@@ -261,3 +283,4 @@ The whole git history of a repository SHALL be scannable for secrets with the of
 - CHG-JG-013 2026-12-21: added PLT-008 secret scan before commit (gitleaks; SEC-28, F1c-2); PLT-007 points to PLT-008; Source line adds SEC-28
 - CHG-JG-014 2026-12-21: added PLT-009 backend checks in CI (§19, ENG-7, ENG-9, F1f-1a); actionlint through its official pre-commit hook; PLT-007 and PLT-008 name it; Source line adds §19 and ENG-9; "from F1f-1" references now name F1f-1a or F1f-1b
 - CHG-JG-015 2026-12-21: added PLT-010 full-history secret scan with the checksum-verified gitleaks release (SEC-28, SEC-61, F1f-1b-1), run with every `GITLEAKS_` environment variable removed; PLT-008 notes that the hook uses the committer's environment and the CI scan is the gate; Source line adds SEC-61
+- CHG-JG-016 2026-12-21: PLT-010 adds the CI job `secrets` (F1f-1b-2): pinned checkout with full history, checksum-checked download, only `gitleaks` extracted, run with `env -i`; PLT-009 lists the workflow's three jobs
