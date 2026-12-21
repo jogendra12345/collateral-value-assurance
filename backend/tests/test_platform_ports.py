@@ -2,11 +2,11 @@
 
 import ast
 import importlib
-import sys
 import typing
 from pathlib import Path
 
 import pytest
+from import_rules import forbidden_outside_imports
 
 PORTS_DIR = Path(__file__).resolve().parents[1] / "src" / "cva" / "ports"
 PORTS = {
@@ -46,17 +46,6 @@ def _holds_only_a_docstring(path: Path) -> bool:
         and isinstance(body[0].value, ast.Constant)
         and isinstance(body[0].value.value, str)
     )
-
-
-def _top_level_imports(path: Path) -> set[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    names: set[str] = set()
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Import):
-            names.update(alias.name.split(".")[0] for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            names.add("." if node.level else (node.module or "").split(".")[0])
-    return names
 
 
 def test_plt_003_ports_folder_holds_only_the_readme_init_and_eleven_ports() -> None:
@@ -110,12 +99,17 @@ def test_plt_003_port_has_no_public_members(module_name: str) -> None:
 
 
 @pytest.mark.parametrize("module_name", sorted(PORTS))
-def test_plt_003_port_file_imports_only_the_standard_library(module_name: str) -> None:
-    imports = _top_level_imports(PORTS_DIR / f"{module_name}.py")
-    assert imports <= set(sys.stdlib_module_names) | {"__future__"}
+def test_plt_003_port_file_imports_no_outside_library(module_name: str) -> None:
+    assert forbidden_outside_imports(PORTS_DIR / f"{module_name}.py", "ports") == set()
 
 
-def test_plt_003_non_standard_library_import_is_detected(tmp_path: Path) -> None:
+def test_plt_003_outside_library_import_is_detected(tmp_path: Path) -> None:
     bad = tmp_path / "bad_port.py"
     bad.write_text("import fastapi\nfrom cva.domain import x\n", encoding="utf-8")
-    assert not _top_level_imports(bad) <= set(sys.stdlib_module_names) | {"__future__"}
+    assert forbidden_outside_imports(bad, "ports") == {"fastapi"}
+
+
+def test_plt_003_port_may_import_cva_domain(tmp_path: Path) -> None:
+    port = tmp_path / "port.py"
+    port.write_text("from typing import Protocol\nfrom cva.domain import x\nfrom . import clock\n", encoding="utf-8")
+    assert forbidden_outside_imports(port, "ports") == set()
