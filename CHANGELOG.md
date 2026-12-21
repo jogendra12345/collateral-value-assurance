@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to this project are recorded here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (CVA-SPEC.md ENG-15). The demo release is tagged `v0.1.0-demo`.
+
+Requirement IDs (PLT-nnn) are in `specs/platform/spec.md`; pull requests are on this repository.
+
+## [Unreleased]
+
+### Added
+- Backend project on Python 3.12 with uv, and the five layer packages (PLT-001, PLT-002; #6).
+- Empty port interfaces for the eleven external systems (PLT-003; #7).
+- Layer import rules: import-linter contracts (#8) and the outside-library check (#9) (PLT-004).
+- Lint, format and complexity checks with ruff (PLT-005; #10).
+- Strict type checking with mypy for domain, application and ports (PLT-006; #11).
+- Pre-commit hooks running the four backend checks (PLT-007; #12).
+- gitleaks secret scan before every commit (PLT-008; #13).
+- Backend checks in CI on every pull request and push to `main`, with actions pinned to commit SHAs and actionlint (PLT-009; #14).
+- Full-history secret scan with the checksum-verified gitleaks release: proved by tests (#16), run in CI as the `secrets` job (#17) (PLT-010).
+- Coverage measured with branches: 80% overall in `uv run pytest` (#18) and 90% for domain and application together (#19) (PLT-011).
+- Weekly Dependabot updates for uv and GitHub Actions with a 7-day cooldown (PLT-012; #20).
+- Pull-request template, this changelog and the README (ENG-12, ENG-15; #20).

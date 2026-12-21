@@ -1,5 +1,5 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, SEC-28, SEC-61, TST-1; PLT-001 to PLT-011
+Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, ENG-12, ENG-15, SEC-28, SEC-60, SEC-61, TST-1; PLT-001 to PLT-012
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
@@ -201,7 +201,7 @@ On every pull request and every push to `main`, CI SHALL run the backend checks,
   9. `uv run lint-imports` (PLT-004)
   10. `uv run pytest` (PLT-001; it measures coverage and fails below the PLT-011 80% gate; it also runs every pytest-based check, including PLT-004's outside-library check and the PLT-005/PLT-006 configuration checks)
   11. `uv run coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90` (PLT-011, the domain + application gate)
-- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history is the `secrets` job (PLT-010, F1f-1b) and the coverage gates are steps 10 and 11 (PLT-011); Dependabot (F1f-1f) and the scanners (F1f-1c to F1f-1e) are added later.
+- This is the start of the §19 order (hash-locked install → lint, format, types, layer contracts → tests). gitleaks over the history is the `secrets` job (PLT-010, F1f-1b) and the coverage gates are steps 10 and 11 (PLT-011); Dependabot is PLT-012 (F1f-1f); the scanners (F1f-1c to F1f-1e) are added later.
 - Every third-party action, in every job of every workflow in `.github/workflows/`, is pinned to a full 40-character commit SHA, with its release tag in a comment (ADR-0017): `actions/checkout` v7.0.1, `astral-sh/setup-uv` v10.4.2, `actions/cache` v6.1.0.
 - The workflow's jobs are exactly `spec-check`, `backend` and `secrets` (PLT-010).
 - The `spec-check` job stays and runs on pull requests only, because it compares the branch with its base. `CODE_PATHS` adds `config/`, `prompts/`, `deploy/`, `perf/` and `quality/` (ADR-0007 repository layout; `quality/` holds the ADR-0017 quality-report script), and its comment points to the ADR-0007 repository layout (it said CVA-SPEC.md §8.6, which does not exist). Its `actions/checkout` uses the same pinned SHA as the `backend` job.
@@ -310,6 +310,50 @@ Every `uv run pytest` in `backend/` without `--no-cov` SHALL measure the coverag
 - WHEN the tests run
 - THEN a PLT-011 test fails
 
+## PLT-012 Dependency updates (Dependabot)
+Dependabot SHALL propose updates to the backend's Python dependencies and to the GitHub Actions in the workflows once a week, only for releases at least 7 days old (SEC-60, ADR-0017).
+- `.github/dependabot.yml` is exactly:
+  ```yaml
+  version: 2
+  updates:
+    - package-ecosystem: "uv"
+      directory: "/backend"
+      schedule:
+        interval: "weekly"
+      cooldown:
+        default-days: 7
+      labels:
+        - "no-spec-change"
+        - "dependencies"
+    - package-ecosystem: "github-actions"
+      directory: "/"
+      schedule:
+        interval: "weekly"
+      cooldown:
+        default-days: 7
+      labels:
+        - "no-spec-change"
+        - "dependencies"
+  ```
+- **`uv`** reads `backend/pyproject.toml` and `backend/uv.lock`; **`github-actions`** with `/` reads `.github/workflows/`.
+- **Cooldown:** a new release is proposed only 7 days after it is published, as protection against a bad release that is withdrawn soon after. It applies to version updates, not to security updates.
+- **Labels:** the two labels replace Dependabot's default labels. `no-spec-change` makes the `spec-check` job skip (PLT-009), so a version bump needs no spec change; `backend` and `secrets` must still pass. Dependabot ignores a label that does not exist in the repository; both labels exist (`dependencies` was created on 21 Dec 2026 for this requirement).
+- **Updated by hand, not by Dependabot:** the gitleaks and actionlint pre-commit hooks (`rev`, tag comment and `language_version` change together, PLT-008, PLT-009); the gitleaks checksums file, the test helper and the `secrets` job (PLT-010); the uv version in the `backend` job (`0.13.15`) and the `uv_build` bound. Dependabot's `pre-commit` ecosystem is not used, because it would change `rev` alone.
+- **Action pins:** the PLT-009 test checks each action's exact commit SHA and tag, and PLT-009 lists them. A Dependabot pull request that moves an action therefore fails `backend` until a person adds the new SHA and tag to PLT-009 and its test in the same pull request; it is then a spec change, and `spec-check` passes on its own. That human check is intended: before the new SHA goes into PLT-009, a person checks the action's release (what changed, and that the SHA is the tag's commit).
+- **Proof on GitHub:** after merge, Dependabot's first run appears under Insights → Dependency graph → Dependabot, with no configuration error.
+- **Checked by:** PLT-012 tests: `.github/dependabot.yml` parses as YAML and equals the above exactly (any other key, ecosystem, directory, interval, cooldown or label fails), and there is no other `dependabot.*` file in `.github/`; the existing actionlint test still passes (actionlint does not read `dependabot.yml`).
+### Scenario: weekly update
+- GIVEN a new release of a backend dependency or an action, published at least 7 days ago
+- WHEN Dependabot's weekly run finds it
+- THEN it opens a pull request labelled `no-spec-change` and `dependencies`, and CI runs on it
+### Scenario: configuration changed
+- GIVEN `.github/dependabot.yml` differs from the above
+- WHEN the tests run
+- THEN a PLT-012 test fails
+
+## Project documents (ENG-12, ENG-15)
+The pull-request template (`.github/pull_request_template.md`) and `REVIEW.md` follow ENG-12, `CHANGELOG.md` follows ENG-15 (Keep a Changelog, SemVer; the `v0.1.0-demo` tag comes at release), and `README.md` holds the setup in at most 10 steps (§19). They are documents, checked in review, not by tests.
+
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
@@ -324,3 +368,4 @@ Every `uv run pytest` in `backend/` without `--no-cov` SHALL measure the coverag
 - CHG-JG-016 2026-12-21: PLT-010 adds the CI job `secrets` (F1f-1b-2): pinned checkout with full history, checksum-checked download, only `gitleaks` extracted, run with `env -i`; PLT-009 lists the workflow's three jobs
 - CHG-JG-017 2026-12-21: added PLT-011 coverage measured with the overall 80% gate (TST-1, F1f-1g-1); PLT-001 adds pytest-cov; PLT-009's pytest step runs the gate; Source line adds TST-1
 - CHG-JG-018 2026-12-21: PLT-011 renamed "Coverage measured and gated" and adds the ≥ 90% gate for `cva.domain` and `cva.application` together (F1f-1g-2), as the backend job's step 11 (PLT-009)
+- CHG-JG-019 2026-12-21: added PLT-012 Dependabot for uv (`/backend`) and GitHub Actions, weekly, 7-day cooldown, labels `no-spec-change` and `dependencies` (SEC-60, F1f-1f); Source line adds SEC-60 and ENG-12, ENG-15; project documents section (F1f-2)
