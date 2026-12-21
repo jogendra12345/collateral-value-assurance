@@ -11,6 +11,15 @@ updates:
     labels:
       - "no-spec-change"
       - "dependencies"
+  - package-ecosystem: "uv"
+    directory: "/.github/semgrep"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

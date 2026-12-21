@@ -11,12 +11,16 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "bandit==1.9.4",
     "import-linter>=2.18",
     "mypy==2.5.0",
+    "pip-audit==2.10.1",
     "pre-commit>=4.7.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "pyyaml>=6.0.3",
     "ruff==0.17.8",
+    "types-pyyaml>=6.0.12",
 ]
 
 # PLT-005: lint, format and complexity (ENG-3). Format settings are ruff's defaults.
@@ -29,12 +33,14 @@ select = ["E", "W", "F", "I", "B", "UP", "C90"]
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
-# PLT-006: strict type checking (ENG-1). `uv run mypy` checks exactly these packages.
+# PLT-006: strict type checking (ENG-1). `uv run mypy` checks exactly these packages
+# and the two security tools in tools/ (PLT-013).
 [tool.mypy]
 python_version = "3.12"
 strict = true
-mypy_path = "src"
+mypy_path = "src,tools"
 packages = ["cva.domain", "cva.application", "cva.ports"]
+modules = ["security_gate", "verified_binary"]
 
 [tool.importlinter]
 root_package = "cva"
@@ -70,14 +76,18 @@ source_modules = ["cva.interfaces"]
 forbidden_modules = ["cva.adapters"]
 allowed_imports = ["cva.interfaces.platform.wiring -> cva.adapters", "cva.interfaces.platform.wiring -> cva.adapters.**"]
 
-# PLT-011: every `uv run pytest` measures coverage of src/cva with branches and
-# fails below 80% for all of cva (TST-1). No exclusion settings and no pragmas;
+# PLT-011: every `uv run pytest` measures coverage of src/cva and the two security
+# tools in tools/, with branches, and fails below 80% in total (TST-1). No exclusion settings and no pragmas;
 # only coverage.py's built-in defaults apply (see PLT-011).
 [tool.pytest.ini_options]
-addopts = ["--cov", "--cov-report=term-missing"]
+addopts = ["--cov", "--cov-report=term-missing", "--strict-markers"]
+pythonpath = ["tools"]
+markers = [
+    "network: needs internet access (Semgrep rules, pip-audit, OSV-Scanner); deselect offline with -m \"not network\"",
+]
 
 [tool.coverage.run]
-source_pkgs = ["cva"]
+source_pkgs = ["cva", "security_gate", "verified_binary"]
 branch = true
 
 [tool.coverage.report]

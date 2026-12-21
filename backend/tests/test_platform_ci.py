@@ -4,11 +4,12 @@ Tests that add a broken workflow use the temporary git repository of
 `hooked_repo.py`, never the real repository.
 """
 
+import ast
 import re
-import shutil
 from pathlib import Path
 from typing import Any
 
+import gitleaks_release
 import pytest
 import yaml
 from gitleaks_release import (
@@ -18,8 +19,8 @@ from gitleaks_release import (
     program_for,
     release_file_for,
 )
-from hooked_repo import CONFIG, REPO_DIR, git, hook_line, run
-from test_platform_coverage import LAYERS_GATE_COMMAND
+from hooked_repo import CONFIG, REPO_DIR, git, hook_line, uv
+from test_platform_coverage import LAYERS_GATE_COMMAND, TOOLS_GATE_COMMAND
 
 WORKFLOW = REPO_DIR / ".github" / "workflows" / "ci.yml"
 ACTIONS = {
@@ -39,6 +40,7 @@ BACKEND_STEPS = [
     "uv run lint-imports",
     "uv run pytest",
     LAYERS_GATE_COMMAND,
+    TOOLS_GATE_COMMAND,
 ]
 CODE_PATHS = (
     "^(backend/|frontend/|sim_external/|synthetic/"
@@ -83,6 +85,46 @@ def _unpinned(text: str) -> list[str]:
     return bad
 
 
+def download_urls(path: Path) -> set[str]:
+    """The literal URL in each `urlopen` call of a helper (PLT-014: no dynamic URL)."""
+    urls = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "urlopen"
+        ):
+            first = node.args[0]
+            urls.add(first.value if isinstance(first, ast.Constant) else "<dynamic>")
+    return urls
+
+
+def download_timeout(path: Path) -> object:
+    """The timeout `_fetch` sets before any download, or None (PLT-010, PLT-015)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    constants = {
+        target.id: node.value.value
+        for node in tree.body
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant)
+        for target in node.targets
+        if isinstance(target, ast.Name)
+    }
+    [fetch] = [
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "_fetch"
+    ]
+    first = fetch.body[0]
+    if not (
+        isinstance(first, ast.Expr)
+        and isinstance(first.value, ast.Call)
+        and ast.unparse(first.value.func) == "socket.setdefaulttimeout"
+        and isinstance(first.value.args[0], ast.Name)
+    ):
+        return None
+    return constants.get(first.value.args[0].id)
+
+
 def _uses(action: str) -> str:
     sha, _ = ACTIONS[action]
     return f"{action}@{sha}"
@@ -91,6 +133,7 @@ def _uses(action: str) -> str:
 BACKEND_JOB = {
     "name": "backend",
     "runs-on": "ubuntu-latest",
+    "timeout-minutes": 30,
     "defaults": {"run": {"working-directory": "backend"}},
     "steps": [
         {"name": "Check out the repository", "uses": _uses("actions/checkout")},
@@ -109,7 +152,7 @@ BACKEND_JOB = {
             "with": {
                 "path": "${{ runner.temp }}/uv-cache\n~/.cache/pre-commit\n",
                 "key": "backend-${{ runner.os }}-${{ hashFiles('backend/uv.lock', "
-                "'.pre-commit-config.yaml') }}",
+                "'.github/semgrep/uv.lock', '.pre-commit-config.yaml') }}",
             },
         },
         {"name": "Install locked dependencies", "run": "uv sync --locked"},
@@ -122,6 +165,10 @@ BACKEND_JOB = {
         {
             "name": "Coverage of domain and application",
             "run": LAYERS_GATE_COMMAND,
+        },
+        {
+            "name": "Coverage of the security tools",
+            "run": TOOLS_GATE_COMMAND,
         },
     ],
 }
@@ -138,7 +185,13 @@ def test_plt_009_workflow_triggers_and_permissions() -> None:
         "push": {"branches": ["main"]},
     }
     assert workflow["permissions"] == {"contents": "read"}
-    assert set(workflow["jobs"]) == {"spec-check", "backend", "secrets"}
+    assert set(workflow["jobs"]) == {
+        "spec-check",
+        "backend",
+        "secrets",
+        "sast",
+        "dependency-scan",
+    }
 
 
 def test_plt_009_backend_job_runs_the_checks_in_order() -> None:
@@ -178,7 +231,8 @@ def test_plt_009_unpinned_action_is_detected(step: str) -> None:
 def test_plt_009_spec_check_job_is_kept_and_fixed() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     job = _workflow()["jobs"]["spec-check"]
-    assert set(job) == {"if", "runs-on", "env", "steps"}
+    assert set(job) == {"if", "runs-on", "timeout-minutes", "env", "steps"}
+    assert job["timeout-minutes"] == 30
     assert "github.event_name == 'pull_request'" in job["if"]
     assert "no-spec-change" in job["if"]
     assert job["env"] == {"CODE_PATHS": CODE_PATHS, "SPEC_PATHS": SPEC_PATHS}
@@ -200,10 +254,8 @@ def test_plt_009_config_has_the_pinned_actionlint_hook() -> None:
 
 
 def _actionlint(repo: Path) -> tuple[int, str]:
-    uv = shutil.which("uv")
-    assert uv is not None
-    command = (uv, "run", "--directory", "backend", "pre-commit", "run")
-    result = run(repo, *command, "actionlint", "--all-files")
+    command = ("run", "--directory", "backend", "pre-commit", "run")
+    result = uv(repo, *command, "actionlint", "--all-files")
     return result.returncode, result.stdout + result.stderr
 
 
@@ -237,7 +289,7 @@ def _secrets_script() -> str:
         [
             "set -euo pipefail",
             "curl --fail --location --proto '=https' --proto-redir '=https' "
-            f"--output {name} {RELEASE_URL}{name}",
+            + f"--output {name} {RELEASE_URL}{name}",
             f"grep ' {name}$' {checksums} | sha256sum --check --strict -",
             f"tar -xzf {name} {program}",
             f'env -i PATH="$PATH" HOME="$HOME" ./{program} ' + " ".join(COMMAND),
@@ -257,6 +309,7 @@ def test_plt_010_secrets_job_matches_the_spec() -> None:
     assert job == {
         "name": "secrets",
         "runs-on": "ubuntu-latest",
+        "timeout-minutes": 30,
         "steps": [
             {
                 "name": "Check out the repository with its whole history",
@@ -269,6 +322,34 @@ def test_plt_010_secrets_job_matches_the_spec() -> None:
                 "run": _secrets_script(),
             },
         ],
+    }
+
+
+def test_plt_010_download_urls_are_the_release_files() -> None:
+    assert download_urls(Path(gitleaks_release.__file__)) == {
+        RELEASE_URL + release_file_for("Linux", "x86_64"),
+        RELEASE_URL + release_file_for("Windows", "AMD64"),
+    }
+
+
+def test_plt_010_download_has_a_timeout_before_any_request() -> None:
+    assert download_timeout(Path(gitleaks_release.__file__)) == 120
+
+
+def test_plt_010_missing_download_timeout_is_detected(tmp_path: Path) -> None:
+    source = Path(gitleaks_release.__file__).read_text(encoding="utf-8")
+    copy = tmp_path / "gitleaks_release.py"
+    copy.write_text(
+        source.replace("    socket.setdefaulttimeout(DOWNLOAD_TIMEOUT_SECONDS)\n", ""),
+        encoding="utf-8",
+    )
+    assert download_timeout(copy) is None
+
+
+def test_plt_009_every_job_has_a_30_minute_timeout() -> None:
+    jobs = _workflow()["jobs"]
+    assert {name: job.get("timeout-minutes") for name, job in jobs.items()} == {
+        name: 30 for name in jobs
     }
 
 

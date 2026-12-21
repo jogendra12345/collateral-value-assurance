@@ -20,3 +20,6 @@ Requirement IDs (PLT-nnn) are in `specs/platform/spec.md`; pull requests are on 
 - Coverage measured with branches: 80% overall in `uv run pytest` (#18) and 90% for domain and application together (#19) (PLT-011).
 - Weekly Dependabot updates for uv and GitHub Actions with a 7-day cooldown (PLT-012; #20).
 - Pull-request template, this changelog and the README (ENG-12, ENG-15; #20).
+- Scanner exceptions file and security gate: one time-boxed file, checked on every scan (PLT-013; #21).
+- Static analysis in CI with Bandit and Semgrep CE (pinned rules) (PLT-014; #21).
+- Dependency scans in CI with pip-audit and OSV-Scanner; every vulnerability blocks (PLT-015; #21).

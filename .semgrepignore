@@ -1,0 +1,3 @@
+# PLT-014: this file excludes nothing. It exists because without it Semgrep uses its
+# built-in ignore list, which skips every folder named tests/, so backend/tests
+# would not be scanned.

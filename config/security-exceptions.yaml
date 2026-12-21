@@ -1,0 +1,84 @@
+# PLT-013: the only place scanner exceptions live (SEC-62). Every entry needs all six
+# fields; `expires` is at most `exception_max_days_ahead` days ahead
+# (config/defaults/security-gate.yaml). An expired entry fails every scan job.
+# The pip-audit and osv-scanner entries are for .github/semgrep/uv.lock (Semgrep's own
+# dependencies, a CI tool); reviewed 22 Dec 2026, see CHG-JG-020.
+exceptions:
+  - scanner: semgrep
+    id: dangerous-subprocess-use-audit
+    scope: backend/tools/verified_binary.py
+    owner: JG
+    reason: "Runs a checksum-verified release binary from an absolute path, with fixed arguments and no shell."
+    expires: 2027-03-21
+  - scanner: pip-audit
+    id: CVE-2026-59951
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-116684
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-116685
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-116686
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-115563
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-132276
+    scope: wcmatch
+    owner: JG
+    reason: "Slowdown only, for a pattern with several `*`; the rules at commit 42b26ef have path patterns with at most one `*` (worst case ~1.5 ms), guarded by test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by the 30-minute job timeout. The fix, wcmatch 11.2, is outside Semgrep's ~=8.3."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-84m7-p3x7-pcfv
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-w4fh-qvv9-3v23
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-5h93-6whr-6q8j
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-rwrf-2pqf-9j8j
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-qx49-fqc8-xw99
+    scope: mcp
+    owner: JG
+    reason: "Semgrep's MCP server and client code, which `semgrep scan` as CI runs it never starts (only `semgrep mcp` does); semgrep 1.189.0 to 1.190.0 pin mcp==1.29.0, so upgrading Semgrep does not fix it."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-53pm-wgxf-c6qf
+    scope: wcmatch
+    owner: JG
+    reason: "Slowdown only, for a pattern with several `*`; the rules at commit 42b26ef have path patterns with at most one `*` (worst case ~1.5 ms), guarded by test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by the 30-minute job timeout. The fix, wcmatch 11.2, is outside Semgrep's ~=8.3."
+    expires: 2027-01-21

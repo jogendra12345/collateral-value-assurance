@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
-CODE_DIRS = ("src", "tests")
+CODE_DIRS = ("src", "tests", "tools")
 # Any suppression comment: per line, and per file with a `ruff:` or `flake8:`
 # prefix. Ruff applies each of them.
 NOQA = re.compile(r"#[^\n]*\bnoqa\b", re.IGNORECASE)
@@ -25,10 +25,11 @@ RUFF_CONFIG_NAMES = ("ruff.toml", ".ruff.toml")
 
 
 def _ruff(cwd: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    ruff = shutil.which("ruff")
-    assert ruff is not None, "ruff must be on PATH (run the tests with `uv run pytest`)"
+    assert shutil.which("ruff") is not None, (
+        "ruff must be on PATH (run the tests with `uv run pytest`)"
+    )
     return subprocess.run(
-        [ruff, *args, "--no-cache"],
+        ["ruff", *args, "--no-cache"],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -108,7 +109,7 @@ def test_plt_005_current_tree_passes_ruff_format_check() -> None:
 
 @pytest.fixture
 def backend_copy(tmp_path: Path) -> Path:
-    """A temporary copy of `pyproject.toml`, `src` and `tests` from `backend/`."""
+    """A temporary copy of `pyproject.toml`, `src`, `tests` and `tools`."""
     shutil.copy(BACKEND_DIR / "pyproject.toml", tmp_path / "pyproject.toml")
     for directory in CODE_DIRS:
         shutil.copytree(
@@ -119,7 +120,9 @@ def backend_copy(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.mark.parametrize("location", ["src/cva/domain/probe.py", "tests/probe.py"])
+@pytest.mark.parametrize(
+    "location", ["src/cva/domain/probe.py", "tests/probe.py", "tools/probe.py"]
+)
 def test_plt_005_complexity_11_is_caught(backend_copy: Path, location: str) -> None:
     (backend_copy / location).write_text(
         _function_with_complexity(11), encoding="utf-8"
@@ -129,7 +132,9 @@ def test_plt_005_complexity_11_is_caught(backend_copy: Path, location: str) -> N
     assert "C901" in result.stdout
 
 
-@pytest.mark.parametrize("location", ["src/cva/domain/probe.py", "tests/probe.py"])
+@pytest.mark.parametrize(
+    "location", ["src/cva/domain/probe.py", "tests/probe.py", "tools/probe.py"]
+)
 def test_plt_005_complexity_10_passes(backend_copy: Path, location: str) -> None:
     (backend_copy / location).write_text(
         _function_with_complexity(10), encoding="utf-8"
@@ -177,7 +182,13 @@ def test_plt_005_formatter_suppression_is_detected(
 
 @pytest.mark.parametrize(
     "location",
-    ["ruff.toml", ".ruff.toml", "src/cva/domain/ruff.toml", "tests/pyproject.toml"],
+    [
+        "ruff.toml",
+        ".ruff.toml",
+        "src/cva/domain/ruff.toml",
+        "tests/pyproject.toml",
+        "tools/ruff.toml",
+    ],
 )
 def test_plt_005_other_ruff_config_is_detected(
     backend_copy: Path, location: str

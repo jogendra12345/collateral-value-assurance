@@ -17,13 +17,12 @@ WIRING = Path("interfaces") / "platform" / "wiring.py"
 
 
 def _lint_imports(cwd: Path, src_dir: Path) -> subprocess.CompletedProcess[str]:
-    lint_imports = shutil.which("lint-imports")
-    assert lint_imports is not None, (
+    assert shutil.which("lint-imports") is not None, (
         "lint-imports must be on PATH (run the tests with `uv run pytest`)"
     )
     env = {**os.environ, "PYTHONPATH": str(src_dir)}
     return subprocess.run(
-        [lint_imports, "--no-cache", "--no-logo", str(cwd / "pyproject.toml")],
+        ["lint-imports", "--no-cache", "--no-logo", str(cwd / "pyproject.toml")],
         cwd=cwd,
         env=env,
         capture_output=True,

@@ -25,9 +25,9 @@ Needs git and network access. The full stack (`make up`, with Rancher Desktop) c
 3. Install the locked dependencies: `uv sync --locked --directory backend`
 4. Install the git hooks: `uv run --directory backend pre-commit install`
 5. Run every hook once: `uv run --directory backend pre-commit run --all-files` (the first run builds gitleaks and actionlint, which takes a few minutes).
-6. In `backend/`, run the tests with the 80% coverage gate: `uv run pytest`
-7. Then the 90% gate for domain and application: `uv run coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90`
+6. In `backend/`, run the tests with the 80% coverage gate: `uv run pytest` (offline: `uv run pytest -m "not network"` skips the tests that reach advisory databases or download scanners; CI always runs them).
+7. Then the 90% gates for domain and application, and for the security tools: `uv run coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90` and `uv run coverage report --include="tools/security_gate.py,tools/verified_binary.py" --fail-under=90`
 8. Any check on its own, in `backend/`: `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`, `uv run lint-imports`
 9. For the spec-driven workflow with Claude Code (`/estimate`, `/change`), set your initials once: `git config user.initials XX`.
 
-CI runs the same checks on every pull request (`backend`, `spec-check` and `secrets` must pass before merge).
+CI runs the same checks on every pull request, plus the scans: `backend`, `spec-check`, `secrets`, `sast` and `dependency-scan` must pass before merge. Scanner exceptions live only in `config/security-exceptions.yaml` (time-boxed, at most 90 days).

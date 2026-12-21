@@ -1,12 +1,25 @@
 """Tests for specs/platform/spec.md: PLT-003 port interfaces."""
 
 import ast
-import importlib
 import typing
 from pathlib import Path
 
 import pytest
 from import_rules import forbidden_outside_imports
+
+from cva.ports import (
+    audit_sink,
+    av_scanner,
+    clock,
+    collateral_system,
+    identity_provider,
+    job_queue,
+    key_provider,
+    llm_provider,
+    market_data_source,
+    object_storage,
+    valuer_registry,
+)
 
 PORTS_DIR = Path(__file__).resolve().parents[1] / "src" / "cva" / "ports"
 PORTS = {
@@ -24,10 +37,30 @@ PORTS = {
 }
 
 
+# Literal imports (PLT-014: no import by a computed name); checked against the files.
+PORT_MODULES = {
+    "market_data_source": market_data_source,
+    "collateral_system": collateral_system,
+    "valuer_registry": valuer_registry,
+    "llm_provider": llm_provider,
+    "object_storage": object_storage,
+    "job_queue": job_queue,
+    "identity_provider": identity_provider,
+    "av_scanner": av_scanner,
+    "key_provider": key_provider,
+    "clock": clock,
+    "audit_sink": audit_sink,
+}
+
+
 def _port(module_name: str) -> type:
-    module = importlib.import_module(f"cva.ports.{module_name}")
-    port: type = getattr(module, PORTS[module_name])
+    port: type = getattr(PORT_MODULES[module_name], PORTS[module_name])
     return port
+
+
+def test_plt_003_literal_imports_match_the_port_files() -> None:
+    files = {p.stem for p in PORTS_DIR.glob("*.py") if p.name != "__init__.py"}
+    assert set(PORT_MODULES) == set(PORTS) == files
 
 
 ALLOWED_ENTRIES = {"README.md", "__init__.py"} | {
