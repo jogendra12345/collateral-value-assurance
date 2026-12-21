@@ -1,7 +1,6 @@
 """Tests for specs/platform/spec.md: PLT-001 backend project, PLT-002 layer packages."""
 
 import ast
-import importlib
 import shutil
 import subprocess
 import sys
@@ -10,9 +9,23 @@ from pathlib import Path
 
 import pytest
 
+import cva.adapters
+import cva.application
+import cva.domain
+import cva.interfaces
+import cva.ports
+
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 CVA_DIR = BACKEND_DIR / "src" / "cva"
 LAYERS = ("domain", "application", "ports", "adapters", "interfaces")
+# Literal imports (PLT-014: no import by a computed name); checked against the folders.
+LAYER_MODULES = {
+    "domain": cva.domain,
+    "application": cva.application,
+    "ports": cva.ports,
+    "adapters": cva.adapters,
+    "interfaces": cva.interfaces,
+}
 
 
 def test_plt_001_tests_run_on_python_3_12() -> None:
@@ -29,7 +42,18 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     dev_dependencies = pyproject["dependency-groups"]["dev"]
     assert [
         requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies
-    ] == ["import-linter", "mypy", "pre-commit", "pytest", "pytest-cov", "ruff"]
+    ] == [
+        "bandit",
+        "import-linter",
+        "mypy",
+        "pip-audit",
+        "pre-commit",
+        "pytest",
+        "pytest-cov",
+        "pyyaml",
+        "ruff",
+        "types-pyyaml",
+    ]
     python_version = (
         (BACKEND_DIR / ".python-version").read_text(encoding="utf-8").strip()
     )
@@ -37,11 +61,12 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
 
 
 def test_plt_001_lock_file_is_up_to_date() -> None:
-    uv = shutil.which("uv")
-    assert uv is not None, "uv must be on PATH (run the tests with `uv run pytest`)"
+    assert shutil.which("uv") is not None, (
+        "uv must be on PATH (run the tests with `uv run pytest`)"
+    )
     assert (BACKEND_DIR / "uv.lock").is_file()
     result = subprocess.run(
-        [uv, "lock", "--check"],
+        ["uv", "lock", "--check"],
         cwd=BACKEND_DIR,
         capture_output=True,
         text=True,
@@ -52,8 +77,11 @@ def test_plt_001_lock_file_is_up_to_date() -> None:
 
 @pytest.mark.parametrize("layer", LAYERS)
 def test_plt_002_every_layer_package_imports(layer: str) -> None:
-    module = importlib.import_module(f"cva.{layer}")
-    assert module.__name__ == f"cva.{layer}"
+    assert LAYER_MODULES[layer].__name__ == f"cva.{layer}"
+
+
+def test_plt_002_literal_imports_match_the_layer_folders() -> None:
+    assert set(LAYER_MODULES) == set(LAYERS) == _packages_directly_under(CVA_DIR)
 
 
 def _packages_directly_under(root: Path) -> set[str]:

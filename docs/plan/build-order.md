@@ -35,11 +35,11 @@ Rule: data first, then the engine, then the screens. Never build something befor
     - [x] F1f-1g Coverage gate with the TST-1 thresholds (≥ 90% domain + application, ≥ 80% overall) in CI (TST-1, ADR-0017), split for `/estimate`:
       - [x] F1f-1g-1 Coverage measured, overall gate: pytest-cov configured in `backend/pyproject.toml`, `src/cva` only with branch coverage, fail-under 80, run by `uv run pytest` and so by the backend CI job; test: a temporary copy below 80% fails and at or above passes
       - [x] F1f-1g-2 Domain + application gate: ≥ 90% for the two together, passing while they hold no executable code; tests: below fails, at or above passes, empty layers pass
-    - [ ] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
+    - [x] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
     - [ ] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
     - [ ] F1f-1d SAST: Semgrep CE and Bandit in CI, failing on high or critical unless excepted; test: a known-bad pattern is caught (SEC-61, SEC-62)
     - [ ] F1f-1e Dependency scans: pip-audit and OSV-Scanner from `uv.lock` in CI; test: a known-vulnerable pin is caught (SEC-61, SEC-62)
-  - [ ] F1f-2 Pull request template, CHANGELOG and README start (documents only; ENG-12, ENG-15)
+  - [x] F1f-2 Pull request template, CHANGELOG and README start (documents only; ENG-12, ENG-15)
   - [ ] F1d Frontend skeleton with strict typing and lint, with a test (ENG-2)
   - [ ] F1e-4c Secrets from Compose secret files (SEC-28): local secrets setup (git-ignored secrets folder and a make target that generates local random secrets), and a test that scans the repository and any compose files and images that exist for secrets. Creates the first Makefile. Before F1e-1, which uses these secret files
   - [ ] F1e-1 One-command stack (`make up`) using the F1e-4c secret files, with a health-check smoke test; runs the F1e-4c no-secret test once images exist

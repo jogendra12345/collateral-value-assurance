@@ -24,5 +24,5 @@
 - `uv run pytest -q`: 267 passed; `Required test coverage of 80.0% reached. Total coverage: 100.00%`
 - Step 11 command: `TOTAL 0 0 0 0 100.00%`, exit 0 (Windows)
 - Estimate: paused (F1)
-- Pull request: not opened yet
+- Pull request: #20 (merged)
 ## Review         (added by /explain-diff when a human review is done)

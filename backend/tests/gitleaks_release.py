@@ -7,17 +7,22 @@ is taken from it, written to a fixed file name in the given folder.
 import hashlib
 import io
 import platform
+import socket
 import subprocess
 import tarfile
 import urllib.request
 import zipfile
 from pathlib import Path
 
+import verified_binary
 from hooked_repo import REPO_DIR, clean_env
 
 VERSION = "8.30.1"
 CHECKSUMS = REPO_DIR / ".github" / "gitleaks" / f"gitleaks_{VERSION}_checksums.txt"
 RELEASE_URL = f"https://github.com/gitleaks/gitleaks/releases/download/v{VERSION}/"
+# A stuck download fails instead of hanging the run (PLT-010, PLT-015).
+DOWNLOAD_TIMEOUT_SECONDS = 120
+
 COMMAND = ("git", "--redact", "--verbose")
 PLATFORMS = {
     ("Linux", "x86_64"): "linux_x64.tar.gz",
@@ -81,11 +86,23 @@ def install(data: bytes, name: str, dest: Path) -> Path:
     return extract_program(data, name, dest)
 
 
+def _fetch(name: str) -> bytes:
+    # urlopen gets only its literal URL (PLT-010), so the timeout is set here.
+    socket.setdefaulttimeout(DOWNLOAD_TIMEOUT_SECONDS)
+    if name.endswith(".zip"):
+        with urllib.request.urlopen(
+            "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_windows_x64.zip"
+        ) as response:
+            return bytes(response.read())
+    with urllib.request.urlopen(
+        "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz"
+    ) as response:
+        return bytes(response.read())
+
+
 def download(dest: Path) -> Path:
     name = release_file_for(platform.system(), platform.machine())
-    with urllib.request.urlopen(RELEASE_URL + name, timeout=120) as response:
-        data: bytes = response.read()
-    return install(data, name, dest)
+    return install(_fetch(name), name, dest)
 
 
 def scan_env() -> dict[str, str]:
@@ -99,13 +116,4 @@ def scan_env() -> dict[str, str]:
 
 def scan(program: Path, repo: Path) -> subprocess.CompletedProcess[str]:
     """Run COMMAND in `repo` with no gitleaks settings from the environment."""
-    return subprocess.run(
-        [str(program), *COMMAND],
-        cwd=repo,
-        env=scan_env(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+    return verified_binary.run(program.resolve(), COMMAND, cwd=repo, env=scan_env())

@@ -8,11 +8,19 @@ import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_DIR = BACKEND_DIR.parent
 CONFIG = ".pre-commit-config.yaml"
-BACKEND_ITEMS = ("pyproject.toml", "uv.lock", ".python-version", "src", "tests")
+BACKEND_ITEMS = (
+    "pyproject.toml",
+    "uv.lock",
+    ".python-version",
+    "src",
+    "tests",
+    "tools",
+)
 IGNORE = shutil.ignore_patterns(
     "__pycache__", ".pytest_cache", ".mypy_cache", ".import_linter_cache", ".venv"
 )
@@ -27,23 +35,24 @@ def clean_env() -> dict[str, str]:
     }
 
 
-def run(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        list(args),
-        cwd=repo,
-        env=clean_env(),
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        check=False,
-    )
+def _options(repo: Path) -> dict[str, Any]:
+    return {
+        "cwd": repo,
+        "env": clean_env(),
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "check": False,
+    }
 
 
 def git(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    executable = shutil.which("git")
-    assert executable is not None
-    return run(repo, executable, *args)
+    return subprocess.run(["git", *args], **_options(repo))
+
+
+def uv(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(["uv", *args], **_options(repo))
 
 
 def head(repo: Path) -> str:
@@ -52,8 +61,7 @@ def head(repo: Path) -> str:
 
 def build(repo: Path) -> None:
     """Copy the files, install the hooks and make one base commit."""
-    uv = shutil.which("uv")
-    assert uv is not None, "uv must be on PATH"
+    assert shutil.which("uv") is not None, "uv must be on PATH"
     shutil.copy(REPO_DIR / CONFIG, repo / CONFIG)
     shutil.copy(REPO_DIR / ".gitignore", repo / ".gitignore")
     (repo / "backend").mkdir()
@@ -71,10 +79,10 @@ def build(repo: Path) -> None:
     ):
         assert git(repo, *args).returncode == 0
     for command in (
-        (uv, "sync", "--directory", "backend", "--locked", "--quiet"),
-        (uv, "run", "--directory", "backend", "pre-commit", "install"),
+        ("sync", "--directory", "backend", "--locked", "--quiet"),
+        ("run", "--directory", "backend", "pre-commit", "install"),
     ):
-        result = run(repo, *command)
+        result = uv(repo, *command)
         assert result.returncode == 0, result.stdout + result.stderr
     assert git(repo, "add", "-A").returncode == 0
     base = git(repo, "commit", "--quiet", "--no-verify", "-m", "base")

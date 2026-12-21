@@ -21,10 +21,11 @@ MYPY_COMMENT = re.compile(r"#\s*mypy\s*:")
 
 
 def _mypy(cwd: Path) -> subprocess.CompletedProcess[str]:
-    mypy = shutil.which("mypy")
-    assert mypy is not None, "mypy must be on PATH (run the tests with `uv run pytest`)"
+    assert shutil.which("mypy") is not None, (
+        "mypy must be on PATH (run the tests with `uv run pytest`)"
+    )
     return subprocess.run(
-        [mypy, "--no-incremental"],
+        ["mypy", "--no-incremental"],
         cwd=cwd,
         capture_output=True,
         text=True,
@@ -43,19 +44,27 @@ def _uses_no_type_check(source: str) -> bool:
     return False
 
 
+def _checked_files(backend: Path) -> list[Path]:
+    """The `.py` files of the strict layers and of `tools/`."""
+    folders = [backend / "src" / "cva" / layer for layer in STRICT_LAYERS]
+    return [p for f in [*folders, backend / "tools"] for p in sorted(f.rglob("*.py"))]
+
+
 def _checking_turned_off(backend: Path) -> list[str]:
-    """Files in the strict layers with `type: ignore`, `mypy:` or `no_type_check`."""
-    found = []
-    for layer in STRICT_LAYERS:
-        for path in sorted((backend / "src" / "cva" / layer).rglob("*.py")):
-            source = path.read_text(encoding="utf-8")
-            if (
-                TYPE_IGNORE.search(source)
-                or MYPY_COMMENT.search(source)
-                or _uses_no_type_check(source)
-            ):
-                found.append(path.relative_to(backend).as_posix())
-    return found
+    """Checked files with `type: ignore`, `mypy:` or `no_type_check`."""
+    return [
+        path.relative_to(backend).as_posix()
+        for path in _checked_files(backend)
+        if _turns_checking_off(path.read_text(encoding="utf-8"))
+    ]
+
+
+def _turns_checking_off(source: str) -> bool:
+    return bool(
+        TYPE_IGNORE.search(source)
+        or MYPY_COMMENT.search(source)
+        or _uses_no_type_check(source)
+    )
 
 
 def _stub_files(backend: Path) -> list[str]:
@@ -82,8 +91,9 @@ def test_plt_006_mypy_configuration_matches_the_spec() -> None:
     assert pyproject["tool"]["mypy"] == {
         "python_version": "3.12",
         "strict": True,
-        "mypy_path": "src",
+        "mypy_path": "src,tools",
         "packages": ["cva.domain", "cva.application", "cva.ports"],
+        "modules": ["security_gate", "verified_binary"],
     }
 
 
@@ -115,13 +125,14 @@ def test_plt_006_current_tree_passes_mypy() -> None:
 
 @pytest.fixture
 def backend_copy(tmp_path: Path) -> Path:
-    """A temporary copy of `pyproject.toml` and `src` from `backend/`."""
+    """A temporary copy of `pyproject.toml`, `src` and `tools` from `backend/`."""
     shutil.copy(BACKEND_DIR / "pyproject.toml", tmp_path / "pyproject.toml")
-    shutil.copytree(
-        BACKEND_DIR / "src",
-        tmp_path / "src",
-        ignore=shutil.ignore_patterns("__pycache__"),
-    )
+    for folder in ("src", "tools"):
+        shutil.copytree(
+            BACKEND_DIR / folder,
+            tmp_path / folder,
+            ignore=shutil.ignore_patterns("__pycache__"),
+        )
     return tmp_path
 
 
@@ -149,6 +160,22 @@ def test_plt_006_type_error_in_strict_layer_is_caught(
     result = _mypy(backend_copy)
     assert result.returncode != 0
     assert probe in result.stdout.replace("\\", "/")
+
+
+@pytest.mark.parametrize(
+    "source",
+    ['x: int = "not an int"\n', "def f(x):\n    return x\n"],
+    ids=["type-error", "untyped-function"],
+)
+@pytest.mark.parametrize("tool", ["security_gate", "verified_binary"])
+def test_plt_006_type_error_in_a_security_tool_is_caught(
+    backend_copy: Path, tool: str, source: str
+) -> None:
+    path = backend_copy / "tools" / f"{tool}.py"
+    path.write_text(path.read_text(encoding="utf-8") + "\n\n" + source, "utf-8")
+    result = _mypy(backend_copy)
+    assert result.returncode != 0
+    assert f"tools/{tool}.py" in result.stdout.replace("\\", "/")
 
 
 @pytest.mark.parametrize("with_init", [True, False], ids=["package", "namespace"])
@@ -205,6 +232,12 @@ def test_plt_006_turning_checking_off_is_detected(
 ) -> None:
     probe = _add_probe(backend_copy, layer, source)
     assert _checking_turned_off(backend_copy) == [probe]
+
+
+def test_plt_006_turning_checking_off_in_tools_is_detected(backend_copy: Path) -> None:
+    probe = backend_copy / "tools" / "probe.py"
+    probe.write_text('x: int = "a"  # type: ignore\n', encoding="utf-8")
+    assert _checking_turned_off(backend_copy) == ["tools/probe.py"]
 
 
 @pytest.mark.parametrize(

@@ -1,0 +1,2 @@
+# PLT-013: the longest time-box for a scanner exception, in days after today (UTC).
+exception_max_days_ahead: 90
