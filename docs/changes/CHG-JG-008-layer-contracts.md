@@ -27,5 +27,5 @@ F1a-2a Layer contracts within cva (F-JG-003, ENG-7): import-linter as a developm
 - `uv run pytest -v`: 94 passed (Python 3.12.16, pytest 9.2.0)
 - A real `cva/main.py` added by hand fails `test_plt_002_no_python_module_directly_under_cva`; removed afterwards
 - Estimate: F-JG-003
-- Pull request: not opened yet
+- Pull request: #8 (merged)
 ## Review         (added by /explain-diff when a human review is done)

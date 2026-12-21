@@ -20,7 +20,7 @@ The backend SHALL be one Python project in `backend/`, defined by `backend/pypro
 - THEN the PLT-001 test fails
 
 ## PLT-002 Layer packages
-The `cva` package SHALL contain exactly the five layer packages of CVA-SPEC §8.2: `domain`, `application`, `ports`, `adapters` and `interfaces`. Each one is importable and has a `README.md` that states what the layer contains and which layers it may import (dependencies point inward only, §8.2). Feature modules (M1–M6, ingestion, platform) are packages inside each layer except `ports`, for example `cva/domain/benchmark/`, never directly under `cva`. Apart from `__init__.py`, no Python module sits directly under `cva`, and `cva/__init__.py` holds only a docstring; entry points live in `interfaces` (§8.2). Decided in CHG-JG-008. `cva.ports` holds only the ports (PLT-003). Decided in CHG-JG-006, with the `ports` exception in CHG-JG-007; it follows from the ADR-0007 layout, where the five layers sit directly under `cva`. The packages hold no business code yet.
+The `cva` package SHALL contain exactly the five layer packages of CVA-SPEC §8.2: `domain`, `application`, `ports`, `adapters` and `interfaces`. Each one is importable and has a `README.md` that states what the layer contains and which layers it may import (dependencies point inward only, §8.2). Feature modules (M1–M6, ingestion, platform) are packages inside each layer except `ports`, for example `cva/domain/benchmark/`, never directly under `cva`. `cva.ports` holds only the ports (PLT-003). Decided in CHG-JG-006, with the `ports` exception in CHG-JG-007; it follows from the ADR-0007 layout, where the five layers sit directly under `cva`. Apart from `__init__.py`, no Python module sits directly under `cva`, and `cva/__init__.py` holds only a docstring; entry points live in `interfaces` (§8.2). Decided in CHG-JG-008. The packages hold no business code yet.
 ### Scenario: normal case
 - WHEN the tests import `cva.domain`, `cva.application`, `cva.ports`, `cva.adapters` and `cva.interfaces`
 - THEN every import succeeds
@@ -33,7 +33,7 @@ The `cva` package SHALL contain exactly the five layer packages of CVA-SPEC §8.
 The `cva.ports` package SHALL hold one interface for each port named in CVA-SPEC §8.2, with exactly these names: `MarketDataSource`, `CollateralSystem`, `ValuerRegistry`, `LLMProvider`, `ObjectStorage`, `JobQueue`, `IdentityProvider`, `AVScanner`, `KeyProvider`, `Clock`, `AuditSink` (ADR-0001).
 - One file per port in `backend/src/cva/ports/`, named after the port in snake case (for example `market_data_source.py`, `llm_provider.py`, `av_scanner.py`). `cva/ports/` holds only `README.md`, `__init__.py` and the 11 port files; any other file or folder is not allowed (`__pycache__` aside). `ports/__init__.py` holds only a docstring.
 - Each port is a `typing.Protocol` class with a docstring. Reason: adapters satisfy a port by shape, so `simulated_*` and `prod_*` adapters need not inherit from it, and mypy `--strict` (F1b) checks them against it; a Protocol also cannot be instantiated. Decided in CHG-JG-007.
-- Port files import only from the Python standard library for now. What ports may import once they get methods (for example `cva.domain` types) is set by D-21 and PLT-004.
+- Port files import only the Python standard library and `cva.domain` (D-21, PLT-004). The outside-library part is checked by the PLT-004 import check; the `cva` part by the PLT-004 import-linter contracts.
 - No methods or attributes yet. Each port gets its methods in the first change that uses it. SEC-46 (UTC timestamps through `Clock`) comes with F2.
 ### Scenario: normal case
 - WHEN the tests import each of the 11 port modules
@@ -42,7 +42,7 @@ The `cva.ports` package SHALL hold one interface for each port named in CVA-SPEC
 - WHEN a test tries to instantiate a port, or lists its public members
 - THEN instantiation raises `TypeError`, and the port has no public members
 ### Scenario: wrong set of ports or imports
-- GIVEN a port is missing or misnamed, an extra file or folder is added to `cva/ports/`, `ports/__init__.py` holds more than a docstring, or a port file imports something outside the standard library
+- GIVEN a port is missing or misnamed, an extra file or folder is added to `cva/ports/`, `ports/__init__.py` holds more than a docstring, or a port file imports an outside library that is not in the standard library
 - WHEN the tests run
 - THEN a PLT-003 test fails
 
@@ -61,7 +61,7 @@ Each backend layer SHALL import only what D-21 allows (docs/spec-questions.md; �
 - `cva.interfaces.platform.wiring` is the only module that may import `cva.adapters`. It builds the simulated or production adapters from configuration at startup and passes them to the use cases (DP6). In this change it holds only a docstring.
 - FastAPI and SQLAlchemy appear only in `adapters` and `interfaces` (`stack.md`).
 - Rules between feature modules are added when the modules exist (ADR-0001, §12.10).
-- **Checked by:** the rules between `cva` layers by import-linter contracts in `backend/pyproject.toml` (F1a-2a); the outside-library rules from F1a-2b. CI runs the check from F1f-1.
+- **Checked by:** the rules between `cva` layers by import-linter contracts in `backend/pyproject.toml` (F1a-2a). The outside-library rules by one AST import check in `backend/tests/` (F1a-2b): it reads every `import` and `from … import` statement in each layer's `.py` files and compares the top-level name with `sys.stdlib_module_names` and the libraries the table allows for that layer; imports of `cva` itself and relative imports are left to the contracts. In `adapters` and `interfaces` the check allows any library; that it is one of the `stack.md` libraries is enforced when the dependency is added (coding-standards §7), not by this check. The adapter-only libraries in `stack.md` are already excluded from `domain`, `ports` and `application` by their allow-lists. Reason: import-linter cannot express "standard library only", and FastAPI, SQLAlchemy and Pydantic are not installed yet. The check reads import statements only, not imports made at run time (for example `importlib.import_module`). CI runs both from F1f-1.
 ### Scenario: normal case
 - WHEN `lint-imports` runs in `backend/` on the current tree
 - THEN every contract is kept
@@ -73,8 +73,17 @@ Each backend layer SHALL import only what D-21 allows (docs/spec-questions.md; �
 - GIVEN `cva.interfaces.platform.wiring` imports `cva.adapters`
 - WHEN `lint-imports` runs
 - THEN the contracts are kept; the same import in any other `cva.interfaces` module breaks a contract
+### Scenario: forbidden outside library
+- GIVEN a module in `domain` or `ports` imports any library outside the standard library, a module in `application` imports one other than Pydantic, or a module in `domain`, `ports` or `application` imports FastAPI or SQLAlchemy
+- WHEN the tests run
+- THEN the PLT-004 import check fails
+### Scenario: allowed outside library
+- GIVEN a module in `application` imports Pydantic, or a module in `adapters` or `interfaces` imports FastAPI or SQLAlchemy
+- WHEN the tests run
+- THEN the PLT-004 import check passes
 
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
 - CHG-JG-008 2026-12-21: added PLT-004 layer import rules (D-21, F1a-2a); PLT-003 now points to D-21 and PLT-004; PLT-001 development dependencies are pytest and import-linter; Source line no longer says the layer check comes later; PLT-002: no Python module directly under `cva` apart from a docstring-only `__init__.py` (closes the gap where a top-level module could import `cva.adapters` unchecked)
+- CHG-JG-009 2026-12-21: PLT-004 outside-library rules checked by an AST import check in the tests (F1a-2b), "Checked by" updated and two scenarios added; PLT-003 ports may import `cva.domain` (D-21), the port import check now covers outside libraries only; PLT-002 sentence on modules directly under `cva` moved before "The packages hold no business code yet." (wording unchanged)
