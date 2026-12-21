@@ -19,5 +19,5 @@ F1a-1a Backend project and layer packages (F-JG-001): `backend/pyproject.toml` w
 - With an extra `cva/benchmark/` folder and a `cva/py.typed` file added by hand: only `test_plt_002_cva_contains_exactly_the_five_layers` fails (the folder), not the file
 - `uv lock --check`: passes
 - Estimate: F-JG-001
-- Pull request: not opened yet
+- Pull request: #6 (merged)
 ## Review         (added by /explain-diff when a human review is done)

@@ -15,7 +15,7 @@ Rule: data first, then the engine, then the screens. Never build something befor
 ### Step 1 — Foundation (SPEC §21 phase 2)
 
 - [ ] **F1 Scaffold**, split for `/estimate`:
-  - [ ] F1a-1a Backend project and layer packages: `backend/pyproject.toml` (Python 3.12 pinned, `uv.lock` committed), `backend/src/cva/{domain,application,ports,adapters,interfaces}` with a README each, `backend/tests/`; test: every layer package imports (ADR-0007, stack.md)
+  - [x] F1a-1a Backend project and layer packages: `backend/pyproject.toml` (Python 3.12 pinned, `uv.lock` committed), `backend/src/cva/{domain,application,ports,adapters,interfaces}` with a README each, `backend/tests/`; test: every layer package imports (ADR-0007, stack.md)
   - [ ] F1a-1b Empty port interfaces: the 11 ports named exactly as SPEC §8.2, one file each, standard-library imports only, no methods yet; test: each port is an interface with no implementation. `/estimate` after F1a-1a is merged
   - [ ] F1a-2 Layer-contract check and forbidden-import test (ENG-7)
   - [ ] F1b Lint, format, strict types, complexity ≤ 10, with a test (ENG-1, ENG-3)
@@ -109,7 +109,7 @@ Requirements that are not a slice of their own. Build each with the slice named,
 
 | Item | Spec | Built with |
 |---|---|---|
-| [ ] `Clock` port, all timestamps in UTC | SEC-46 | F1a-1b |
+| [ ] `Clock` port, all timestamps in UTC | SEC-46 | F2 |
 | [ ] Environments via `APP_ENV`; demo-only features refused outside demo (startup check) | OPS-1, SEC-88 | F1e-1 |
 | [ ] Health and readiness probes; internal services not on host ports outside dev | NFR-10, SEC-29 | F1e-1 (probes), F1e-4b (host ports) |
 | [ ] Hash-pinned lock files, automated dependency-update pull requests | SEC-60 | F1f-1 |
