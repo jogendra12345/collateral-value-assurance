@@ -23,5 +23,5 @@ F1a-1b Empty port interfaces (F-JG-002): the 11 ports named exactly as SPEC §8.
 ## Proof          tests run, pull request link
 - `cd backend && uv sync --locked && uv lock --check && uv run pytest -v`: 70 passed (Python 3.12.16, pytest 9.2.0)
 - Estimate: F-JG-002
-- Pull request: not opened yet
+- Pull request: #7 (merged)
 ## Review         (added by /explain-diff when a human review is done)

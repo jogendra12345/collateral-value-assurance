@@ -16,8 +16,9 @@ Rule: data first, then the engine, then the screens. Never build something befor
 
 - [ ] **F1 Scaffold**, split for `/estimate`:
   - [x] F1a-1a Backend project and layer packages: `backend/pyproject.toml` (Python 3.12 pinned, `uv.lock` committed), `backend/src/cva/{domain,application,ports,adapters,interfaces}` with a README each, `backend/tests/`; test: every layer package imports (ADR-0007, stack.md)
-  - [ ] F1a-1b Empty port interfaces: the 11 ports named exactly as SPEC §8.2, one file each, standard-library imports only, no methods yet; test: each port is an interface with no implementation. `/estimate` after F1a-1a is merged
-  - [ ] F1a-2 Layer-contract check and forbidden-import test (ENG-7)
+  - [x] F1a-1b Empty port interfaces: the 11 ports named exactly as SPEC §8.2, one file each, standard-library imports only, no methods yet; test: each port is an interface with no implementation. `/estimate` after F1a-1a is merged
+  - [ ] F1a-2a Layer contracts within `cva`: `import-linter` development dependency with the contracts between `cva` layers, including the `cva.interfaces.platform.wiring` exception; test: the current tree passes and a forbidden `cva` import in each layer is caught (ENG-7, D-21)
+  - [ ] F1a-2b Outside-library rules: standard library only for `domain` and `ports`, standard library + Pydantic for `application`, FastAPI and SQLAlchemy only in `adapters` and `interfaces`; test: a forbidden outside import in each layer is caught (D-21); change the PLT-003 port import check so ports may import cva.domain (D-21), and update PLT-003's 'standard library only for now' sentence to match. `/estimate` after F1a-2a is merged
   - [ ] F1b Lint, format, strict types, complexity ≤ 10, with a test (ENG-1, ENG-3)
   - [ ] F1c Pre-commit and secret scan, with a test (ENG-11, SEC-28)
   - [ ] F1f-1 CI pipeline (§19, ADR-0017); add `config/`, `prompts/` and `deploy/` to `CODE_PATHS` in `ci.yml` and fix its §8.6 comment; test: actionlint, and proof that a known-bad change is blocked

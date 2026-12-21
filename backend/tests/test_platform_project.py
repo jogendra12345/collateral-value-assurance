@@ -1,5 +1,6 @@
 """Tests for specs/platform/spec.md: PLT-001 backend project, PLT-002 layer packages."""
 
+import ast
 import importlib
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     assert pyproject["project"]["requires-python"] == "==3.12.*"
     assert pyproject["project"]["dependencies"] == []
     dev_dependencies = pyproject["dependency-groups"]["dev"]
-    assert [requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies] == ["pytest"]
+    assert [requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies] == ["import-linter", "pytest"]
     python_version = (BACKEND_DIR / ".python-version").read_text(encoding="utf-8").strip()
     assert python_version == "3.12"
 
@@ -57,6 +58,54 @@ def _make_cva_tree(root: Path) -> None:
     (root / "__init__.py").write_text("", encoding="utf-8")
     for layer in LAYERS:
         (root / layer).mkdir()
+
+
+def _python_modules_directly_under(root: Path) -> set[str]:
+    return {path.name for path in root.glob("*.py") if path.name != "__init__.py"}
+
+
+def _holds_only_a_docstring(path: Path) -> bool:
+    body = ast.parse(path.read_text(encoding="utf-8")).body
+    return (
+        len(body) == 1
+        and isinstance(body[0], ast.Expr)
+        and isinstance(body[0].value, ast.Constant)
+        and isinstance(body[0].value.value, str)
+    )
+
+
+@pytest.fixture
+def cva_copy(tmp_path: Path) -> Path:
+    """A temporary copy of `backend/src/cva`."""
+    copy = tmp_path / "cva"
+    shutil.copytree(CVA_DIR, copy, ignore=shutil.ignore_patterns("__pycache__"))
+    return copy
+
+
+def test_plt_002_no_python_module_directly_under_cva() -> None:
+    assert _python_modules_directly_under(CVA_DIR) == set()
+
+
+def test_plt_002_cva_init_holds_only_a_docstring() -> None:
+    assert _holds_only_a_docstring(CVA_DIR / "__init__.py")
+
+
+def test_plt_002_module_directly_under_cva_is_detected(cva_copy: Path) -> None:
+    (cva_copy / "main.py").write_text('"""Entry point."""\nimport cva.adapters\n', encoding="utf-8")
+    assert _python_modules_directly_under(cva_copy) == {"main.py"}
+
+
+def test_plt_002_code_in_cva_init_is_detected(cva_copy: Path) -> None:
+    init = cva_copy / "__init__.py"
+    init.write_text(init.read_text(encoding="utf-8") + "import cva.adapters\n", encoding="utf-8")
+    assert not _holds_only_a_docstring(init)
+
+
+def test_plt_002_plain_file_under_cva_is_allowed(cva_copy: Path) -> None:
+    (cva_copy / "py.typed").write_text("", encoding="utf-8")
+    assert _python_modules_directly_under(cva_copy) == set()
+    assert _packages_directly_under(cva_copy) == set(LAYERS)
+    assert _holds_only_a_docstring(cva_copy / "__init__.py")
 
 
 def test_plt_002_cva_contains_exactly_the_five_layers() -> None:

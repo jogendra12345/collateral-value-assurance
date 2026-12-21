@@ -6,11 +6,11 @@ Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new q
 
 | # | Question | Raised by | Date | Affects |
 |---|---|---|---|---|
-| Q-3 | What may each backend layer import, beyond §8.2's "inward only: interfaces → application → domain; adapters implement ports"? In particular: may `ports` import `domain`; may `adapters` import `domain` or `application`; may `interfaces` import `adapters`, i.e. where is the composition root that wires adapters to ports by configuration (DP6)? ADR-0002 also lets `application` use Pydantic, while stack.md limits a named list of libraries to adapters and interfaces. Also decide what ports may import once they get methods (for example `cva.domain` types); until then port files import only from the standard library (PLT-003). | Claude Code (CHG-JG-006 review) | 2026-12-21 | F1a-2 import-linter contracts (ENG-7); layer READMEs |
+| — | None | | | |
 
 ## Decided
 
-Decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1). Recorded in SPEC §23.1.
+D-1 to D-20 decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1), recorded in SPEC §23.1. Later decisions name where they are recorded.
 
 | # | Question | Decision |
 |---|---|---|
@@ -34,6 +34,7 @@ Decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1). Recorded in SPEC §23.1.
 | D-18 | How are report comparables on a different area basis from the feed's basis treated? | **BM-02: verified by `source_reference` only; without one, shown as "Not verifiable — different area basis", no finding. BM-03: left out; if no comparables on the feed's basis remain, "Not checked — no comparables on feed basis". BM-04: included (uses dates only)** (FR-4-6, FR-4-7, FR-4-8, DP12) |
 | D-19 | Where does `/audit/verify` get the anchor file? | **The exported anchor file in object storage (outside the database) in this version; an auditor-supplied file from an independent store is [P], with WORM/SIEM anchoring. No new route** (SEC-23, SEC-24, TST-22) |
 | D-20 | How does CVA follow the real MoJ bulletin format? | **Verified 18 Dec 2026 (`docs/data-sources.md`): area unit sqm; each sale identified by transaction + parcel number, and a quoted comparable matches on the transaction number (plus parcel if quoted); registration date stored per sale; partial share sales stored but excluded from the benchmark peer set and the district index by default (configurable). The simulator serves the PDF in the real layout plus JSON/CSV with the same columns; CVA ingests the JSON and keeps the PDF as the source document; reading the PDF itself is a production-adapter (pilot) item. Area basis stays an assumption** (§9, §10.2, §10.3, §10.7, §11.2, FR-SX-5, FR-4-1, FR-4-6, FR-8-4, V-1) |
+| D-21 | What may each backend layer import? (was Q-3) | **`domain`: nothing from `cva`; standard library only. `ports`: `domain`; standard library only. `application`: `domain`, `ports`; standard library + Pydantic. `adapters`: `ports`, `domain`; libraries in `stack.md`. `interfaces`: `application`, `ports`, `domain`; libraries in `stack.md`. Only one module, `cva.interfaces.platform.wiring`, may import `cva.adapters`: it builds the simulated or production adapters from configuration at startup and passes them to the use cases (DP6). FastAPI and SQLAlchemy appear only in `adapters` and `interfaces` (`stack.md`, which is narrower than ADR-0002). Rules between feature modules are added when the modules exist (ADR-0001, §12.10). CVA-SPEC.md unchanged; recorded in `specs/platform/spec.md` PLT-004** (§8.2, ENG-7, PLT-003) |
 
 ## Items to verify (tracked in SPEC §23.2)
 
