@@ -22,5 +22,5 @@ F1f-1g-1 Coverage measured, overall gate (F-JG-012, TST-1, ADR-0017): pytest-cov
 - `uv run lint-imports`: Contracts: 5 kept, 0 broken.
 - `uv run pytest -q`: 254 passed; `TOTAL 22 0 0 0 100.00%`; `Required test coverage of 80.0% reached. Total coverage: 100.00%` (Windows)
 - Estimate: F-JG-012
-- Pull request: not opened yet
+- Pull request: #18 (merged)
 ## Review         (added by /explain-diff when a human review is done)

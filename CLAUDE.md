@@ -58,4 +58,4 @@ make e2e | make record | make quality
 After each change: make check && make golden (and make security for security-relevant changes).
 
 # Definition of done
-SPEC §18 gates green for the touched scope; spec, change record and ADRs updated where relevant; estimate recorded.
+SPEC §18 gates green for the touched scope; spec, change record and ADRs updated where relevant; estimate recorded (paused from F1f-1g-2 to the end of F1; resumes at F2, see docs/plan/build-order.md).

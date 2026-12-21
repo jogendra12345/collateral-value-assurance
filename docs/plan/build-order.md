@@ -4,6 +4,8 @@ The order in which this version (CVA-SPEC v1.0, Demo 1) is built. **This is a pl
 
 Every item goes through: `/estimate` → `/change` → build and tests → review → merge → `/record-actual`.
 
+**Estimates paused** from F1f-1g-2 to the end of F1 (decided 21 Dec 2026); `/estimate` and `/record-actual` resume at F2. Change records in this period write `Estimate: paused (F1)`.
+
 Current team: one developer, playing both roles in CVA-SPEC §21 (Developer 1 and Developer 2).
 
 ---
@@ -29,7 +31,7 @@ Rule: data first, then the engine, then the screens. Never build something befor
       - [x] F1f-1b-1 gitleaks release download, checked against SHA-256 checksums pinned in the repo, for the machine running the tests (Windows and Linux); test: on a temporary repository a fake secret in an earlier commit, deleted later, is found by `gitleaks git --redact` with the default rules, and a clean history passes
       - [x] F1f-1b-2 `secrets` job in `ci.yml` on every pull request and `main`, full history, using exactly the same download, checksum and command, with no `GITLEAKS_` environment variable; test: the job matches the spec and sets no `GITLEAKS_` variable; afterwards `secrets` is a required check in the ruleset
     - [ ] F1f-1g Coverage gate with the TST-1 thresholds (≥ 90% domain + application, ≥ 80% overall) in CI (TST-1, ADR-0017), split for `/estimate`:
-      - [ ] F1f-1g-1 Coverage measured, overall gate: pytest-cov configured in `backend/pyproject.toml`, `src/cva` only with branch coverage, fail-under 80, run by `uv run pytest` and so by the backend CI job; test: a temporary copy below 80% fails and at or above passes
+      - [x] F1f-1g-1 Coverage measured, overall gate: pytest-cov configured in `backend/pyproject.toml`, `src/cva` only with branch coverage, fail-under 80, run by `uv run pytest` and so by the backend CI job; test: a temporary copy below 80% fails and at or above passes
       - [ ] F1f-1g-2 Domain + application gate: ≥ 90% for the two together, passing while they hold no executable code; tests: below fails, at or above passes, empty layers pass
     - [ ] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
     - [ ] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
