@@ -1,0 +1,22 @@
+# PLT-012: weekly updates for the backend's Python dependencies and the GitHub
+# Actions, only for releases at least 7 days old (SEC-60, ADR-0017).
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"

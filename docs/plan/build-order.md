@@ -6,6 +6,8 @@ Every item goes through: `/estimate` → `/change` → build and tests → revie
 
 **Estimates paused** from F1f-1g-2 to the end of F1 (decided 21 Dec 2026); `/estimate` and `/record-actual` resume at F2. Change records in this period write `Estimate: paused (F1)`.
 
+**Rest of F1 in 5 pull requests** (decided 21 Dec 2026): PR 1: F1f-1f + F1f-2; PR 2: F1f-1c + F1f-1d + F1f-1e; PR 3: F1d; PR 4: F1e-4c + F1e-1 + F1e-3; PR 5: F1e-2 + F1e-4a + F1e-4b. Each pull request has one change record and is still built in the order below.
+
 Current team: one developer, playing both roles in CVA-SPEC §21 (Developer 1 and Developer 2).
 
 ---
@@ -30,9 +32,9 @@ Rule: data first, then the engine, then the screens. Never build something befor
     - [x] F1f-1b gitleaks in CI, full history, version pinned (SEC-28, SEC-61, ADR-0017), split for `/estimate`:
       - [x] F1f-1b-1 gitleaks release download, checked against SHA-256 checksums pinned in the repo, for the machine running the tests (Windows and Linux); test: on a temporary repository a fake secret in an earlier commit, deleted later, is found by `gitleaks git --redact` with the default rules, and a clean history passes
       - [x] F1f-1b-2 `secrets` job in `ci.yml` on every pull request and `main`, full history, using exactly the same download, checksum and command, with no `GITLEAKS_` environment variable; test: the job matches the spec and sets no `GITLEAKS_` variable; afterwards `secrets` is a required check in the ruleset
-    - [ ] F1f-1g Coverage gate with the TST-1 thresholds (≥ 90% domain + application, ≥ 80% overall) in CI (TST-1, ADR-0017), split for `/estimate`:
+    - [x] F1f-1g Coverage gate with the TST-1 thresholds (≥ 90% domain + application, ≥ 80% overall) in CI (TST-1, ADR-0017), split for `/estimate`:
       - [x] F1f-1g-1 Coverage measured, overall gate: pytest-cov configured in `backend/pyproject.toml`, `src/cva` only with branch coverage, fail-under 80, run by `uv run pytest` and so by the backend CI job; test: a temporary copy below 80% fails and at or above passes
-      - [ ] F1f-1g-2 Domain + application gate: ≥ 90% for the two together, passing while they hold no executable code; tests: below fails, at or above passes, empty layers pass
+      - [x] F1f-1g-2 Domain + application gate: ≥ 90% for the two together, passing while they hold no executable code; tests: below fails, at or above passes, empty layers pass
     - [ ] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
     - [ ] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
     - [ ] F1f-1d SAST: Semgrep CE and Bandit in CI, failing on high or critical unless excepted; test: a known-bad pattern is caught (SEC-61, SEC-62)

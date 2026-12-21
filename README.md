@@ -1,2 +1,33 @@
-# collateral-value-assurance
-This project contain objects related to CVA!
+# Collateral Value Assurance (CVA)
+
+CVA gives a bank's valuation team continuous assurance on the collateral behind its loan book. In this version (Demo 1), a reviewer uploads an external valuation report and sees every finding with its page number and a verbatim quote as evidence: completeness, policy and method checks; recalculated arithmetic with worked formulas; the report's position against independent market evidence; variance against previous and second valuations; and panel governance flags. The Head of Valuation also sees an evidence-based valuer scorecard across the portfolio. CVA supports professional judgement; it never claims to know a "true" value. Everything runs on synthetic data and simulated feeds, labelled "Simulated feed".
+
+What to build is defined in [CVA-SPEC.md](CVA-SPEC.md); why decisions were made is in [docs/architecture/adr/](docs/architecture/adr/); the build plan is [docs/plan/build-order.md](docs/plan/build-order.md); changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+
+## Repository layout (ADR-0007)
+
+| Folder | Holds | Status |
+|---|---|---|
+| `backend/` | Python backend: `src/cva/{domain,application,ports,adapters,interfaces}`, `tests/`, later `migrations/` | started |
+| `frontend/` | web front end | from F1d |
+| `sim_external/` | simulated external systems (a separate application) | later |
+| `synthetic/` | data generators, report templates, `answer_keys/` | later |
+| `config/defaults/`, `prompts/`, `deploy/`, `perf/`, `quality/` | configuration, LLM prompts, Compose and proxy configuration, performance and quality reports | later |
+| `specs/` | what each module does now (`specs/<module>/spec.md`) | started |
+| `docs/` | ADRs, standards, change records, plan | started |
+
+## Setup (today: backend checks only)
+
+Needs git and network access. The full stack (`make up`, with Rancher Desktop) comes in F1e.
+
+1. Install [uv](https://docs.astral.sh/uv/) 0.13.15 (it also installs Python 3.12).
+2. Clone the repository and open a terminal in its root folder.
+3. Install the locked dependencies: `uv sync --locked --directory backend`
+4. Install the git hooks: `uv run --directory backend pre-commit install`
+5. Run every hook once: `uv run --directory backend pre-commit run --all-files` (the first run builds gitleaks and actionlint, which takes a few minutes).
+6. In `backend/`, run the tests with the 80% coverage gate: `uv run pytest`
+7. Then the 90% gate for domain and application: `uv run coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90`
+8. Any check on its own, in `backend/`: `uv run ruff check`, `uv run ruff format --check`, `uv run mypy`, `uv run lint-imports`
+9. For the spec-driven workflow with Claude Code (`/estimate`, `/change`), set your initials once: `git config user.initials XX`.
+
+CI runs the same checks on every pull request (`backend`, `spec-check` and `secrets` must pass before merge).

@@ -20,5 +20,5 @@ F1f-1g-2 (no /estimate: estimates paused for the rest of F1): the ≥ 90% covera
 - `uv run pytest -q`: 265 passed; `Required test coverage of 80.0% reached. Total coverage: 100.00%`
 - Step 11 command: domain and application `__init__.py` 0 statements, `TOTAL 0 0 0 0 100.00%`, exit 0 (Windows)
 - Estimate: paused (F1)
-- Pull request: not opened yet
+- Pull request: #19 (merged)
 ## Review         (added by /explain-diff when a human review is done)
