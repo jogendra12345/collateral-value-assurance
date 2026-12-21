@@ -15,6 +15,7 @@ Do not start building. Only change docs/plan/estimates.csv.
    c. Newness: is anything new to this project (new library, outside service, new kind of data, device feature, or first feature of its kind)? If yes, move up one size.
    Show the task list and your yes/no for b and c, each with a one-line reason.
    If the result is L, do not record it: propose how to split the feature and STOP.
+   If the feature already has 2 or fewer tasks, it cannot be split further: record it as L and write "unsplittable: risk + new" in notes.
    If I correct the list or a yes/no, redo the size before continuing.
 3. Predict a range from finished rows (actual_min filled) of the same size:
    - 3 or more: predicted range = lowest to highest actual_min of those rows.

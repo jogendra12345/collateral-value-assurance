@@ -1,1 +1,2 @@
 id,person,feature,size,tasks,risk,new,predicted_low,predicted_high,start,end,actual_min,in_range,notes
+F-JG-001,JG,F1a-1a Backend project and layer packages (ADR-0001; ADR-0007; ENG-7),M,2,no,yes,,,2026-12-21T12:51:14+05:30,,,,"backend project: backend/pyproject.toml with Python 3.12 pinned and uv.lock committed; layer packages backend/src/cva/{domain;application;ports;adapters;interfaces} each with a README; backend/tests/ (ADR-0007; stack.md) | test: every layer package imports"
