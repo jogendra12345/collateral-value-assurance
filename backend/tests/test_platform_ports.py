@@ -30,7 +30,9 @@ def _port(module_name: str) -> type:
     return port
 
 
-ALLOWED_ENTRIES = {"README.md", "__init__.py"} | {f"{module_name}.py" for module_name in PORTS}
+ALLOWED_ENTRIES = {"README.md", "__init__.py"} | {
+    f"{module_name}.py" for module_name in PORTS
+}
 
 
 def _entries_in(directory: Path) -> set[str]:
@@ -52,7 +54,9 @@ def test_plt_003_ports_folder_holds_only_the_readme_init_and_eleven_ports() -> N
     assert _entries_in(PORTS_DIR) == ALLOWED_ENTRIES
 
 
-@pytest.mark.parametrize("extra", ["benchmark/", "helpers.py", "clock.pyi", "notes.txt"])
+@pytest.mark.parametrize(
+    "extra", ["benchmark/", "helpers.py", "clock.pyi", "notes.txt"]
+)
 def test_plt_003_extra_file_or_folder_is_detected(tmp_path: Path, extra: str) -> None:
     for name in ALLOWED_ENTRIES:
         (tmp_path / name).write_text("", encoding="utf-8")
@@ -69,7 +73,11 @@ def test_plt_003_ports_init_holds_only_a_docstring() -> None:
 
 @pytest.mark.parametrize(
     "content",
-    ['"""Doc."""\nfrom cva.ports.clock import Clock\n', '"""Doc."""\nclass Extra: ...\n', "x = 1\n"],
+    [
+        '"""Doc."""\nfrom cva.ports.clock import Clock\n',
+        '"""Doc."""\nclass Extra: ...\n',
+        "x = 1\n",
+    ],
 )
 def test_plt_003_code_in_ports_init_is_detected(tmp_path: Path, content: str) -> None:
     init = tmp_path / "__init__.py"
@@ -111,5 +119,8 @@ def test_plt_003_outside_library_import_is_detected(tmp_path: Path) -> None:
 
 def test_plt_003_port_may_import_cva_domain(tmp_path: Path) -> None:
     port = tmp_path / "port.py"
-    port.write_text("from typing import Protocol\nfrom cva.domain import x\nfrom . import clock\n", encoding="utf-8")
+    port.write_text(
+        "from typing import Protocol\nfrom cva.domain import x\nfrom . import clock\n",
+        encoding="utf-8",
+    )
     assert forbidden_outside_imports(port, "ports") == set()

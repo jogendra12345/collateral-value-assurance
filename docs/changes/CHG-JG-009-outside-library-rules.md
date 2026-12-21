@@ -20,5 +20,5 @@ F1a-2b Outside-library rules (F-JG-004, D-21, PLT-004): check every outside-libr
 - `uv run pytest -v`: 114 passed (Python 3.12.16, pytest 9.2.0)
 - A real `cva/application/probe_tmp.py` with `import celery` added by hand fails `test_plt_004_current_tree_imports_only_allowed_outside_libraries`; removed afterwards
 - Estimate: F-JG-004
-- Pull request: not opened yet
+- Pull request: #9 (merged)
 ## Review         (added by /explain-diff when a human review is done)

@@ -20,13 +20,19 @@ def test_plt_001_tests_run_on_python_3_12() -> None:
 
 
 def test_plt_001_pyproject_pins_python_3_12() -> None:
-    pyproject = tomllib.loads((BACKEND_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    pyproject = tomllib.loads(
+        (BACKEND_DIR / "pyproject.toml").read_text(encoding="utf-8")
+    )
     assert pyproject["project"]["name"] == "cva"
     assert pyproject["project"]["requires-python"] == "==3.12.*"
     assert pyproject["project"]["dependencies"] == []
     dev_dependencies = pyproject["dependency-groups"]["dev"]
-    assert [requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies] == ["import-linter", "pytest"]
-    python_version = (BACKEND_DIR / ".python-version").read_text(encoding="utf-8").strip()
+    assert [
+        requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies
+    ] == ["import-linter", "pytest", "ruff"]
+    python_version = (
+        (BACKEND_DIR / ".python-version").read_text(encoding="utf-8").strip()
+    )
     assert python_version == "3.12"
 
 
@@ -51,7 +57,11 @@ def test_plt_002_every_layer_package_imports(layer: str) -> None:
 
 
 def _packages_directly_under(root: Path) -> set[str]:
-    return {path.name for path in root.iterdir() if path.is_dir() and path.name != "__pycache__"}
+    return {
+        path.name
+        for path in root.iterdir()
+        if path.is_dir() and path.name != "__pycache__"
+    }
 
 
 def _make_cva_tree(root: Path) -> None:
@@ -91,13 +101,17 @@ def test_plt_002_cva_init_holds_only_a_docstring() -> None:
 
 
 def test_plt_002_module_directly_under_cva_is_detected(cva_copy: Path) -> None:
-    (cva_copy / "main.py").write_text('"""Entry point."""\nimport cva.adapters\n', encoding="utf-8")
+    (cva_copy / "main.py").write_text(
+        '"""Entry point."""\nimport cva.adapters\n', encoding="utf-8"
+    )
     assert _python_modules_directly_under(cva_copy) == {"main.py"}
 
 
 def test_plt_002_code_in_cva_init_is_detected(cva_copy: Path) -> None:
     init = cva_copy / "__init__.py"
-    init.write_text(init.read_text(encoding="utf-8") + "import cva.adapters\n", encoding="utf-8")
+    init.write_text(
+        init.read_text(encoding="utf-8") + "import cva.adapters\n", encoding="utf-8"
+    )
     assert not _holds_only_a_docstring(init)
 
 
