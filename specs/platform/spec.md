@@ -1,12 +1,12 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7; PLT-001 to PLT-006
+Source: CVA-SPEC.md §8.1, §8.2, ENG-1, ENG-3, ENG-4, ENG-7, ENG-11; PLT-001 to PLT-007
 Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0007 (deployment and repository layout), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
 
 ## PLT-001 Backend project
 The backend SHALL be one Python project in `backend/`, defined by `backend/pyproject.toml`, pinned to Python 3.12, with its dependencies locked in a committed `backend/uv.lock` (ADR-0002, ADR-0007, stack.md).
 - `requires-python` allows Python 3.12 only, and `backend/.python-version` names 3.12.
 - The package is `cva`, in `backend/src/cva/`; tests live in `backend/tests/`.
-- The project has no runtime dependencies yet. The development dependencies are pytest, import-linter, ruff and mypy (stack.md, ADR-0001, ADR-0017).
+- The project has no runtime dependencies yet. The development dependencies are pytest, import-linter, ruff, mypy and pre-commit (stack.md, ADR-0001, ADR-0017).
 ### Scenario: normal case
 - GIVEN a clean checkout and `uv` installed
 - WHEN a developer runs `uv sync --locked` and then `uv run pytest` in `backend/`
@@ -128,6 +128,41 @@ The backend code in `backend/src` and `backend/tests` SHALL pass ruff lint and r
 - WHEN the tests run
 - THEN the PLT-006 test fails
 
+## PLT-007 Pre-commit hooks
+Before every commit, the backend checks SHALL run and block the commit if any fails (ENG-11, ADR-0017, stack.md).
+- pre-commit is a development dependency of the backend project, so its version is locked in `backend/uv.lock`.
+- A repo-root `.pre-commit-config.yaml` has four local hooks (`language: system`, `pass_filenames: false`) that run the commands named in PLT-004, PLT-005 and PLT-006, through `uv run` in `backend/`, so they use the versions locked in `backend/uv.lock` and no separate copies:
+  - `uv run --directory backend ruff check`
+  - `uv run --directory backend ruff format --check`
+  - `uv run --directory backend mypy`
+  - `uv run --directory backend lint-imports`
+- The hooks run these commands only. The PLT-004 outside-library import check and the configuration checks of PLT-005 and PLT-006 (for example no `noqa`, no `# type: ignore`) are pytest tests; they run in CI from F1f-1, not before each commit.
+- The hooks run on every commit, whichever files it changes (`always_run: true`). pre-commit sets aside unstaged changes to tracked files while the hooks run, but each command checks the whole of `backend/`, so files under `backend/` that were never added to git are checked too: a broken untracked file blocks an unrelated commit.
+- The secret scan (gitleaks, SEC-28) is added to the same file in F1c-2.
+- **Install (once per clone):** from the repo root, `uv sync --directory backend` and then `uv run --directory backend pre-commit install`. `uv` must be on `PATH`. To run the hooks without committing: `uv run --directory backend pre-commit run --all-files`.
+- Hooks can be skipped locally (`git commit --no-verify`); CI runs the same checks from F1f-1, so a skipped hook is still caught before merge.
+- **Checked by:** a PLT-007 test that installs the hooks in a temporary git repository holding a copy of `.pre-commit-config.yaml` and `backend/`, and commits there.
+### Scenario: clean commit
+- GIVEN the hooks are installed and the change passes every check
+- WHEN a developer commits
+- THEN the commit is made
+### Scenario: lint error
+- GIVEN the hooks are installed and a staged change has a ruff error
+- WHEN a developer commits
+- THEN the ruff hook fails and the commit is not made
+### Scenario: type error
+- GIVEN the hooks are installed and a staged change has a type error in `cva.domain`
+- WHEN a developer commits
+- THEN the mypy hook fails and the commit is not made
+### Scenario: format error
+- GIVEN the hooks are installed and a staged change is not formatted as ruff format would format it
+- WHEN a developer commits
+- THEN the ruff format hook fails and the commit is not made
+### Scenario: forbidden import between layers
+- GIVEN the hooks are installed and a staged change makes `cva.domain` import `cva.adapters`
+- WHEN a developer commits
+- THEN the lint-imports hook fails and the commit is not made
+
 ## Change log
 - CHG-JG-006 2026-12-21: created; PLT-001 backend project, PLT-002 layer packages (F1a-1a)
 - CHG-JG-007 2026-12-21: added PLT-003 port interfaces (F1a-1b); PLT-002: no feature-module packages in `ports`, and "no ports" removed now that `cva.ports` holds them
@@ -135,3 +170,4 @@ The backend code in `backend/src` and `backend/tests` SHALL pass ruff lint and r
 - CHG-JG-009 2026-12-21: PLT-004 outside-library rules checked by an AST import check in the tests (F1a-2b), "Checked by" updated and two scenarios added; PLT-003 ports may import `cva.domain` (D-21), the port import check now covers outside libraries only; PLT-002 sentence on modules directly under `cva` moved before "The packages hold no business code yet." (wording unchanged)
 - CHG-JG-010 2026-12-21: added PLT-005 lint, format and complexity (ruff; ENG-3, F1b-1); PLT-001 development dependencies now include ruff; Source line adds ENG-3; Related ADRs add ADR-0017; after review: per-file `noqa` forms and other ruff configuration files banned, and formatter suppressions banned (product owner decision)
 - CHG-JG-011 2026-12-21: added PLT-006 strict type checking (mypy; ENG-1, F1b-2); PLT-001 development dependencies now include mypy; Source line adds ENG-1; `.pyi` stubs banned in `domain` and `application` (product owner decision after review)
+- CHG-JG-012 2026-12-21: added PLT-007 pre-commit hooks (ENG-11, F1c-1); PLT-001 development dependencies now include pre-commit; Source line adds ENG-11; after review: the hooks run only the commands (the pytest checks run in CI), untracked files under `backend/` are checked too, and format and import-rule scenarios added

@@ -25,5 +25,5 @@ F1b-2 mypy --strict (F-JG-006, ENG-1, ADR-0017, stack.md): mypy as a dev depende
 - `uv run pytest -q`: 186 passed (Python 3.12.16)
 - Added by hand to the real tree and each caught by its current-tree test, then removed: a type error and a `# type: ignore` in `cva/application`, a `.pyi` stub in `cva/domain`
 - Estimate: F-JG-006
-- Pull request: not opened yet
+- Pull request: #11 (merged)
 ## Review         (added by /explain-diff when a human review is done)
