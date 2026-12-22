@@ -297,16 +297,16 @@ def _run_layers_gate(copy: Path, modules: dict[str, str]) -> tuple[int, str, str
     return result.returncode, result.stdout + result.stderr, output
 
 
-def test_plt_011_layers_gate_is_the_backend_jobs_step_11() -> None:
+def test_plt_011_layers_gate_is_the_backend_jobs_step_12() -> None:
     workflow = yaml.safe_load(
         (REPO_DIR / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     steps = workflow["jobs"]["backend"]["steps"]
-    assert steps[10] == {
+    assert steps[11] == {
         "name": "Coverage of domain and application",
         "run": LAYERS_GATE_COMMAND,
     }
-    assert steps[9]["run"] == "uv run pytest"
+    assert steps[10]["run"] == "uv run pytest"
 
 
 @pytest.mark.parametrize(
@@ -400,12 +400,12 @@ def _run_tools_gate(copy: Path, tools: dict[str, str]) -> tuple[int, str]:
     return result.returncode, result.stdout + result.stderr
 
 
-def test_plt_011_tools_gate_is_the_backend_jobs_step_12() -> None:
+def test_plt_011_tools_gate_is_the_backend_jobs_step_13() -> None:
     workflow = yaml.safe_load(
         (REPO_DIR / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     steps = workflow["jobs"]["backend"]["steps"]
-    assert steps[11:] == [
+    assert steps[12:] == [
         {"name": "Coverage of the security tools", "run": TOOLS_GATE_COMMAND}
     ]
     assert TOOLS_GATE == (

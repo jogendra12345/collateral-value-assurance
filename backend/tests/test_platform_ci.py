@@ -27,10 +27,12 @@ ACTIONS = {
     "actions/checkout": ("3d3c42e5aac5ba805825da76410c181273ba90b1", "v7.0.1"),
     "astral-sh/setup-uv": ("36300bab3f61b84e19f32b6bd26b7897f3c7e951", "v10.4.2"),
     "actions/cache": ("55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6.1.0"),
+    "actions/setup-node": ("8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", "v7.2.0"),
 }
 BACKEND_STEPS = [
     "actions/checkout",
     "astral-sh/setup-uv",
+    "actions/setup-node",
     "actions/cache",
     "uv sync --locked",
     "uv lock --check",
@@ -130,6 +132,32 @@ def _uses(action: str) -> str:
     return f"{action}@{sha}"
 
 
+SETUP_NODE_STEP = {
+    "name": "Install Node.js",
+    "uses": _uses("actions/setup-node"),
+    "with": {
+        "node-version-file": "frontend/.node-version",
+        "cache": "npm",
+        "cache-dependency-path": "frontend/package-lock.json",
+    },
+}
+FRONTEND_JOB = {
+    "name": "frontend",
+    "runs-on": "ubuntu-latest",
+    "timeout-minutes": 30,
+    "env": {"NEXT_TELEMETRY_DISABLED": "1"},
+    "defaults": {"run": {"working-directory": "frontend"}},
+    "steps": [
+        {"name": "Check out the repository", "uses": _uses("actions/checkout")},
+        SETUP_NODE_STEP,
+        {"name": "Install locked dependencies", "run": "npm ci"},
+        {"name": "ESLint", "run": "npm run lint"},
+        {"name": "Prettier check", "run": "npm run format:check"},
+        {"name": "Typecheck", "run": "npm run typecheck"},
+        {"name": "Tests", "run": "npm test"},
+        {"name": "Build", "run": "npm run build"},
+    ],
+}
 BACKEND_JOB = {
     "name": "backend",
     "runs-on": "ubuntu-latest",
@@ -146,6 +174,8 @@ BACKEND_JOB = {
                 "cache-local-path": "${{ runner.temp }}/uv-cache",
             },
         },
+        # PLT-007: the hook tests install the frontend in a temporary copy.
+        SETUP_NODE_STEP,
         {
             "name": "Cache uv and pre-commit",
             "uses": _uses("actions/cache"),
@@ -191,7 +221,18 @@ def test_plt_009_workflow_triggers_and_permissions() -> None:
         "secrets",
         "sast",
         "dependency-scan",
+        "frontend",
     }
+
+
+def test_fe_008_frontend_job_matches_the_spec() -> None:
+    assert _workflow()["jobs"]["frontend"] == FRONTEND_JOB
+
+
+def test_fe_003_no_workflow_runs_npm_install() -> None:
+    for path in (REPO_DIR / ".github" / "workflows").glob("*.y*ml"):
+        text = path.read_text(encoding="utf-8")
+        assert re.search(r"\bnpm\s+(install|i)\b", text) is None, path
 
 
 def test_plt_009_backend_job_runs_the_checks_in_order() -> None:

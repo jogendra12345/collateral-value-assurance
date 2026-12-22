@@ -25,6 +25,11 @@ SHELL_TRUE = (
     "    subprocess.run(cmd, shell=True, check=True)\n"
 )
 EVAL_TEXT = "def run(text: str) -> object:\n    return eval(text)\n"
+# Frontend probes: `eval-detected` is in the javascript/ rules (WARNING) and
+# `useless-ternary` in the typescript/ rules (ERROR), so each folder is shown used.
+TS_EVAL_TEXT = "export function run(text: string): unknown {\n  return eval(text);\n}\n"
+TS_TERNARY_TEXT = "export function pick(a: boolean): number {\n  return a ? 1 : 1;\n}\n"
+RULE_FOLDERS = ("python", "javascript", "typescript")
 BLOCKING_LINE = re.compile(r"^blocking: (\S+) (\S+) (\S+)$", re.MULTILINE)
 SAST_JOB = {
     "name": "sast",
@@ -75,12 +80,14 @@ def _probe_root(tmp_path: Path, files: dict[str, str]) -> Path:
     """A temporary root with the scanned folders, no exceptions and `files`."""
     for folder in ("src", "tests", "tools"):
         (tmp_path / "backend" / folder).mkdir(parents=True)
+    (tmp_path / "frontend").mkdir()
     (tmp_path / "config" / "defaults").mkdir(parents=True)
     (tmp_path / "config" / "defaults" / "security-gate.yaml").write_text(
         "exception_max_days_ahead: 90\n", encoding="utf-8"
     )
     _exceptions(tmp_path, [])
     for relative, text in files.items():
+        (tmp_path / relative).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / relative).write_text(text, encoding="utf-8")
     return tmp_path
 
@@ -170,7 +177,9 @@ def test_plt_014_semgrep_command_and_rules_commit_match_the_spec() -> None:
         "backend/src",
         "backend/tests",
         "backend/tools",
+        "frontend",
     )
+    assert security_gate.SEMGREP_RULE_FOLDERS == RULE_FOLDERS
     assert security_gate.SEMGREP_NOT_BLOCKING == {"INFO", "LOW"}
 
 
@@ -186,10 +195,13 @@ def test_plt_014_semgrep_runs_without_version_check_or_outer_venv(
 
     monkeypatch.setenv("VIRTUAL_ENV", str(BACKEND_DIR / ".venv"))
     monkeypatch.setattr(security_gate.subprocess, "run", fake_run)
-    (tmp_path / "python").mkdir()
+    for folder in RULE_FOLDERS:
+        (tmp_path / folder).mkdir()
     security_gate.run_semgrep(REPO_DIR, tmp_path)
     [(command, options)] = calls
     assert command[0] == "uv" and "semgrep" in command
+    configs = [command[i + 1] for i, arg in enumerate(command) if arg == "--config"]
+    assert configs == [str(tmp_path / folder) for folder in RULE_FOLDERS]
     assert options["env"]["SEMGREP_ENABLE_VERSION_CHECK"] == "0"
     assert "VIRTUAL_ENV" not in options["env"]
 
@@ -399,7 +411,11 @@ def test_plt_014_pinned_rules_path_patterns_have_at_most_one_star(
     semgrep_rules: Path,
 ) -> None:
     """Guards the wcmatch exception (PLT-013): its slow case needs several `*`."""
-    patterns = rule_path_patterns(semgrep_rules / "python")
+    patterns = [
+        pattern
+        for folder in RULE_FOLDERS
+        for pattern in rule_path_patterns(semgrep_rules / folder)
+    ]
     assert patterns, "the pinned rules have no path patterns: the test checks nothing"
     assert _multi_star(patterns) == []
 
@@ -414,7 +430,8 @@ def test_plt_014_rules_are_fetched_at_the_pinned_commit(semgrep_rules: Path) -> 
         check=True,
     )
     assert head.stdout.strip() == RULES_COMMIT
-    assert (semgrep_rules / "python").is_dir()
+    for folder in RULE_FOLDERS:
+        assert (semgrep_rules / folder).is_dir(), folder
 
 
 @pytest.mark.network
@@ -438,6 +455,53 @@ def test_plt_014_semgrep_gate_catches_known_bad_code(
     _except_all(root, output)
     code, output = _gate(capsys, *args)
     assert code == 0, output
+
+
+@pytest.mark.parametrize("folder", RULE_FOLDERS)
+def test_plt_014_missing_rules_folder_fails(tmp_path: Path, folder: str) -> None:
+    for name in RULE_FOLDERS:
+        if name != folder:
+            (tmp_path / name).mkdir()
+    with pytest.raises(security_gate.GateError, match=f"no {folder}/ folder"):
+        security_gate.run_semgrep(REPO_DIR, tmp_path)
+
+
+@pytest.mark.network
+@pytest.mark.parametrize(
+    ("text", "rule"),
+    [(TS_EVAL_TEXT, "eval-detected"), (TS_TERNARY_TEXT, "useless-ternary")],
+    ids=["javascript-rules", "typescript-rules"],
+)
+def test_plt_014_semgrep_gate_catches_known_bad_frontend_code(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    semgrep_rules: Path,
+    text: str,
+    rule: str,
+) -> None:
+    root = _probe_root(tmp_path, {"frontend/app/probe.ts": text})
+    args = ("--root", str(root), "semgrep", "--rules", str(semgrep_rules))
+    code, output = _gate(capsys, *args)
+    assert code == 1, output
+    assert f"blocking: semgrep {rule} frontend/app/probe.ts:" in output
+
+
+@pytest.mark.network
+def test_plt_014_semgrep_skips_git_ignored_frontend_folders(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], semgrep_rules: Path
+) -> None:
+    ignored = ("node_modules/x/index.js", ".next/server/x.js", "coverage/x.js")
+    files = {f"frontend/{path}": TS_EVAL_TEXT for path in ignored}
+    root = _probe_root(tmp_path, {**files, "frontend/app/probe.ts": TS_EVAL_TEXT})
+    shutil.copy(REPO_DIR / ".gitignore", root / ".gitignore")
+    shutil.copy(REPO_DIR / ".semgrepignore", root / ".semgrepignore")
+    git(root, "init", "--quiet")
+    args = ("--root", str(root), "semgrep", "--rules", str(semgrep_rules))
+    code, output = _gate(capsys, *args)
+    assert code == 1, output
+    assert "blocking: semgrep eval-detected frontend/app/probe.ts:" in output
+    for path in ignored:
+        assert f"frontend/{path}" not in output
 
 
 @pytest.mark.network

@@ -11,6 +11,9 @@ node_modules/
 dist/
 build/
 coverage/
+.next/
+next-env.d.ts
+*.tsbuildinfo
 .coverage
 .venv/
 __pycache__/

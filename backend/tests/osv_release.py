@@ -29,6 +29,8 @@ COMMAND = (
     "backend/uv.lock",
     "--lockfile",
     ".github/semgrep/uv.lock",
+    "--lockfile",
+    "frontend/package-lock.json",
     "--format",
     "json",
 )

@@ -45,7 +45,10 @@ SEMGREP_ARGS = (
     "backend/src",
     "backend/tests",
     "backend/tools",
+    "frontend",
 )
+# The folders of the pinned rules that the gate runs (PLT-014).
+SEMGREP_RULE_FOLDERS = ("python", "javascript", "typescript")
 # Every other Semgrep severity blocks: WARNING, ERROR, MEDIUM, HIGH, CRITICAL, and
 # any severity Semgrep may add later (fail closed).
 SEMGREP_NOT_BLOCKING = frozenset({"INFO", "LOW"})
@@ -67,6 +70,8 @@ OSV_ARGS = (
     "backend/uv.lock",
     "--lockfile",
     ".github/semgrep/uv.lock",
+    "--lockfile",
+    "frontend/package-lock.json",
     "--format",
     "json",
 )
@@ -508,11 +513,14 @@ def run_bandit(root: Path) -> object:
 
 
 def run_semgrep(root: Path, rules: Path) -> object:
-    config = rules / "python"
-    if not config.is_dir():
-        raise GateError(f"no python/ folder in the Semgrep rules at {rules}")
+    configs: list[str] = []
+    for folder in SEMGREP_RULE_FOLDERS:
+        config = rules / folder
+        if not config.is_dir():
+            raise GateError(f"no {folder}/ folder in the Semgrep rules at {rules}")
+        configs += ["--config", str(config)]
     command = ("run", "--locked", "--project", str(SEMGREP_PROJECT), "semgrep", "scan")
-    result = _uv((*command, "--config", str(config), *SEMGREP_ARGS), root)
+    result = _uv((*command, *configs, *SEMGREP_ARGS), root)
     return read_output("semgrep", result.returncode, result.stdout)
 
 

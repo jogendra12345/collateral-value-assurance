@@ -1,9 +1,11 @@
-# PLT-007: the backend checks run before every commit (ENG-11).
+# PLT-007: the backend checks run before every commit, and the frontend checks
+# before every commit that changes frontend/ (ENG-11).
 # PLT-008: gitleaks scans the staged changes for secrets (SEC-28).
 # PLT-009: actionlint checks the GitHub Actions workflows.
 # The local hooks run the commands of PLT-004, PLT-005 and PLT-006 through
 # `uv run`, so they use the versions locked in backend/uv.lock.
 # Install once per clone: uv sync --directory backend
+#                         npm ci --prefix frontend
 #                         uv run --directory backend pre-commit install
 repos:
   - repo: local
@@ -32,6 +34,26 @@ repos:
         language: system
         pass_filenames: false
         always_run: true
+      # PLT-007 (ENG-11): the frontend checks, only when a commit changes frontend/.
+      # They run the npm scripts, so they use the versions in frontend/package-lock.json.
+      - id: frontend-eslint
+        name: frontend eslint
+        entry: npm --prefix frontend run lint
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: frontend-prettier
+        name: frontend prettier --check
+        entry: npm --prefix frontend run format:check
+        language: system
+        pass_filenames: false
+        files: ^frontend/
+      - id: frontend-typecheck
+        name: frontend typecheck
+        entry: npm --prefix frontend run typecheck
+        language: system
+        pass_filenames: false
+        files: ^frontend/
   # Official gitleaks hook, frozen to the release commit. pre-commit downloads the
   # Go version in language_version (the one in that release's go.mod) and builds
   # gitleaks once, then caches it.

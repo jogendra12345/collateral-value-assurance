@@ -1,12 +1,14 @@
 """A temporary git repository with the pre-commit hooks installed (PLT-007, PLT-008).
 
-It holds a copy of `.pre-commit-config.yaml`, `.gitignore` and `backend/`, never the
-real repository.
+It holds a copy of `.pre-commit-config.yaml`, `.gitignore`, `backend/` and the
+frontend's own files, with the frontend installed from its lock file; never the real
+repository.
 """
 
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +25,10 @@ BACKEND_ITEMS = (
 )
 IGNORE = shutil.ignore_patterns(
     "__pycache__", ".pytest_cache", ".mypy_cache", ".import_linter_cache", ".venv"
+)
+# Generated or installed in the copy, never copied (PLT-007).
+FRONTEND_IGNORE = shutil.ignore_patterns(
+    "node_modules", ".next", "coverage", "next-env.d.ts", "*.tsbuildinfo"
 )
 
 
@@ -55,6 +61,14 @@ def uv(repo: Path, *args: str) -> subprocess.CompletedProcess[str]:
     return subprocess.run(["uv", *args], **_options(repo))
 
 
+def npm_ci(repo: Path) -> subprocess.CompletedProcess[str]:
+    """`npm ci` in the copy's frontend/ (npm is a .cmd script on Windows)."""
+    options = {**_options(repo), "cwd": repo / "frontend"}
+    if sys.platform == "win32":
+        return subprocess.run(["cmd", "/c", "npm", "ci", "--prefer-offline"], **options)
+    return subprocess.run(["npm", "ci", "--prefer-offline"], **options)
+
+
 def head(repo: Path) -> str:
     return git(repo, "rev-parse", "HEAD").stdout.strip()
 
@@ -71,6 +85,9 @@ def build(repo: Path) -> None:
             shutil.copytree(source, repo / "backend" / item, ignore=IGNORE)
         else:
             shutil.copy(source, repo / "backend" / item)
+    shutil.copytree(REPO_DIR / "frontend", repo / "frontend", ignore=FRONTEND_IGNORE)
+    installed = npm_ci(repo)
+    assert installed.returncode == 0, installed.stdout + installed.stderr
     for args in (
         ("init", "--quiet"),
         ("config", "user.name", "Hook test"),

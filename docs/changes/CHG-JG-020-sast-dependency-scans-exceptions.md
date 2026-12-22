@@ -92,5 +92,5 @@ Full CI sequence on the final tree, Windows 10, 22 Dec 2026 (network tests inclu
 - `uv run --directory backend pre-commit run --all-files`: all six hooks Passed
 - After the cache-key change: `pytest tests/test_platform_dependency_scan.py tests/test_platform_ci.py -m "not network"`: 45 passed; `pre-commit run actionlint --all-files`: Passed
 - Estimate: paused (F1)
-- Pull request: #21
+- Pull request: #21 (merged)
 ## Review         (added by /explain-diff when a human review is done)

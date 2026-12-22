@@ -23,3 +23,4 @@ Requirement IDs (PLT-nnn) are in `specs/platform/spec.md`; pull requests are on 
 - Scanner exceptions file and security gate: one time-boxed file, checked on every scan (PLT-013; #21).
 - Static analysis in CI with Bandit and Semgrep CE (pinned rules) (PLT-014; #21).
 - Dependency scans in CI with pip-audit and OSV-Scanner; every vulnerability blocks (PLT-015; #21).
+- Frontend skeleton: Next.js with an empty start page, Node.js and every package pinned and hash-locked, strict TypeScript, ESLint and Prettier with no escape hatches, Vitest tests, telemetry off, the `frontend` CI job and pre-commit hooks; Semgrep, OSV-Scanner and Dependabot cover the frontend (FE-001 to FE-008, PLT-007, PLT-009, PLT-012, PLT-014, PLT-015).
