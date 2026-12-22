@@ -49,5 +49,5 @@ During the build (22 Dec 2026): `nginx:1.30.9-alpine-slim` failed the gate (9 hi
 - `make security`: exit 0; four images built and scanned, 0 blocking (886 findings without a fix or below high); Semgrep and Bandit found nothing new; only the 13 existing exceptions.
 - Container tests (stack up through `make up`): egress test (direct connection and outside DNS fail; allow-listed tunnel 200; other host and plain HTTP 403; log without path or query), `NO_PROXY` real request, `docker inspect` hardening of all four containers, read-only root, start page only through `127.0.0.1:8080`, ports 3000 and 8000 closed on the host.
 - Estimate: paused (F1)
-- Pull request: not opened yet
+- Pull request: #30
 ## Review         (added by /explain-diff when a human review is done)
