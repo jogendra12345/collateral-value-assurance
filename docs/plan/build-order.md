@@ -47,11 +47,12 @@ Rule: data first, then the engine, then the screens. Never build something befor
   - [ ] F1e-2 Internal network with no route out and the egress proxy with its allow-list, with the egress test (NFR-8, TST-16)
   - [ ] F1e-4a Container hardening (SEC-64), with a test: non-root, read-only root filesystem
   - [ ] F1e-4b No internal services on host ports outside dev (SEC-29), with a test
-  - [ ] With PR 5's `/change`, point the remaining ADR-0007 references to ADR-0018 (superseded by ADR-0018): the `ci.yml` comment "(ADR-0007 repository layout)" together with `test_plt_009`, which checks it; `specs/platform/spec.md` (Related ADRs, PLT-001, PLT-009, PLT-016, PLT-018, PLT-019); the `deploy/compose.yaml` header comment
-  - [ ] Try a slimmer Python base image for the backend (fewer unfixed findings than `python:3.12-slim`; CHG-JG-022, PLT-020), with PR 5
+  - [x] With PR 5's `/change`, point the remaining ADR-0007 references to ADR-0018 (superseded by ADR-0018): the `ci.yml` comment "(ADR-0007 repository layout)" together with `test_plt_009`, which checks it; `specs/platform/spec.md` (Related ADRs, PLT-001, PLT-009, PLT-016, PLT-018, PLT-019); the `deploy/compose.yaml` header comment Done in CHG-JG-023.
+  - [x] Try a slimmer Python base image for the backend (fewer unfixed findings than `python:3.12-slim`; CHG-JG-022, PLT-020), with PR 5 Tried, not kept (CHG-JG-023).
 - [ ] **F2** Login screen S1 and sessions (§17.2, ADR-0013)
   - [ ] Replace `httpx` with `httpx2` in the backend dev dependencies: Starlette warns that its test client wants `httpx2` (follow-up after F1; CHG-JG-022, PLT-017)
   - [ ] Frontend coverage gate: Vitest coverage at least 70% on logic components, threshold enforced in CI (TST-2; deferred from F1d by CHG-JG-021 because the start page has no logic component)
+  - [ ] When ADR-0018 is next superseded, record the D-24 Docker Desktop gap in it (product owner, 22 Dec 2026; CHG-JG-023)
 - [ ] **F3** Authorisation and the §4.1 permissions, with the matrix test (SEC-16 to SEC-19)
 - [ ] **F4** Audit chain and anchoring (§17.5, ADR-0014)
 - [ ] **F5** Audit log screen S10 (SEC-24)

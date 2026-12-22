@@ -30,9 +30,36 @@ updates:
     labels:
       - "no-spec-change"
       - "dependencies"
-  # PLT-018: new base-image digests in the FROM lines.
+  # PLT-018, PLT-021, PLT-023: new base-image digests in the FROM lines. Python gets
+  # 3.12 patches only; the uv image moves by hand with CI's uv and uv_build; Node.js
+  # gets no major versions (product owner, 22 Dec 2026).
   - package-ecosystem: "docker"
     directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "python"
+        versions: [">= 3.13"]
+      - dependency-name: "*astral-sh/uv"
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "node"
+        update-types: ["version-update:semver-major"]
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "docker"
+    directory: "/deploy/egress-proxy"
     schedule:
       interval: "weekly"
     cooldown:
@@ -41,7 +68,7 @@ updates:
       - "no-spec-change"
       - "dependencies"
   - package-ecosystem: "docker"
-    directory: "/frontend"
+    directory: "/deploy/proxy"
     schedule:
       interval: "weekly"
     cooldown:

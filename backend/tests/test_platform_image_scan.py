@@ -52,6 +52,9 @@ def _trivy_script() -> str:
 
 GATE = "uv run python tools/security_gate.py"
 TRIVY = '--program "$RUNNER_TEMP/trivy" --cache-dir "$RUNNER_TEMP/trivy-cache"'
+# Every image the Compose file builds (PLT-020, PLT-021, PLT-023).
+IMAGES = ("cva/api:local", "cva/web:local", "cva/egress-proxy:local", "cva/proxy:local")
+IMAGE_ARGS = " ".join(f"--image {image}" for image in IMAGES)
 IMAGES_JOB = {
     "name": "images",
     "runs-on": "ubuntu-latest",
@@ -80,12 +83,11 @@ IMAGES_JOB = {
         },
         {
             "name": "Trivy",
-            "run": f"{GATE} trivy {TRIVY} --image cva/api:local --image cva/web:local",
+            "run": f"{GATE} trivy {TRIVY} {IMAGE_ARGS}",
         },
         {
             "name": "SBOM",
-            "run": f'{GATE} sbom {TRIVY} --output "$RUNNER_TEMP/sbom" '
-            "--image cva/api:local --image cva/web:local",
+            "run": f'{GATE} sbom {TRIVY} --output "$RUNNER_TEMP/sbom" {IMAGE_ARGS}',
         },
         {
             "name": "Upload the SBOMs",
@@ -98,6 +100,16 @@ IMAGES_JOB = {
 
 def test_plt_020_images_job_matches_the_spec() -> None:
     assert _workflow()["jobs"]["images"] == IMAGES_JOB
+
+
+def test_plt_020_every_compose_image_is_scanned() -> None:
+    import stack
+    from test_platform_secrets import _compose_config
+
+    services = _compose_config()["services"]
+    assert isinstance(services, dict)
+    assert sorted(s["image"] for s in services.values()) == sorted(IMAGES)
+    assert sorted(stack.IMAGES) == sorted(IMAGES)
 
 
 def test_plt_020_no_trivy_action_or_image_anywhere() -> None:

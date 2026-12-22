@@ -84,7 +84,9 @@ def test_plt_016_missing_secret_stops_make_up(
     assert stack.check_secrets(tmp_path, NAMES) == 0
 
 
-@pytest.mark.parametrize("folder", ["backend", "frontend"])
+@pytest.mark.parametrize(
+    "folder", ["backend", "frontend", "deploy/egress-proxy", "deploy/proxy"]
+)
 def test_plt_016_dockerignore_leaves_secrets_out(folder: str) -> None:
     assert (REPO_DIR / folder / ".dockerignore").read_text("utf-8") == DOCKERIGNORE
 
@@ -109,6 +111,19 @@ def _compose_config() -> dict[str, object]:
     assert result.returncode == 0, result.stderr
     loaded: dict[str, object] = yaml.safe_load(result.stdout)
     return loaded
+
+
+def test_plt_016_environment_allow_list_is_exactly_the_spec() -> None:
+    assert stack.ENVIRONMENT_ALLOW_LIST == {
+        "APP_ENV",
+        "CVA_SECRETS_DIR",
+        "CVA_REQUIRED_SECRETS",
+        "HTTPS_PROXY",
+        "NO_PROXY",
+        "NEXT_TELEMETRY_DISABLED",
+        "HOSTNAME",
+        "PORT",
+    }
 
 
 def test_plt_016_compose_passes_secrets_only_as_files() -> None:

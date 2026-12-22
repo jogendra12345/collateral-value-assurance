@@ -12,6 +12,7 @@ secrets:
 up:
 	$(UV) python tools/stack.py check-secrets
 	$(COMPOSE) up --build --wait --wait-timeout 300
+	$(UV) python tools/stack.py address
 
 down:
 	$(COMPOSE) down

@@ -419,9 +419,11 @@ def test_plt_011_tools_gate_is_the_backend_jobs_step_13() -> None:
         (REPO_DIR / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     )
     steps = workflow["jobs"]["backend"]["steps"]
-    assert steps[12:] == [
-        {"name": "Coverage of the security tools", "run": TOOLS_GATE_COMMAND}
-    ]
+    # Step 13; steps 14 to 16 are PLT-021's Linux proof (PLT-009).
+    assert steps[12] == {
+        "name": "Coverage of the security tools",
+        "run": TOOLS_GATE_COMMAND,
+    }
     assert TOOLS_GATE == (
         "coverage",
         "report",
