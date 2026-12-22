@@ -8,6 +8,7 @@
 
 **Change log**
 - 1.0 — 18 Dec 2026: first version, covering Report QA (M1–M3) and Valuer insight (M4–M6) and everything they need to run as a demo. No technology choices: those are made by ADRs (§8.5). Later modules are added to this file when they are built.
+- 22 Dec 2026 (CHG-JG-022): SEC-62 says how a base-image vulnerability with no fixed version yet is handled (D-22).
 
 This file is the single source of truth. If code and this spec disagree, the spec wins until the spec is changed.
 
@@ -846,7 +847,7 @@ Later. Users are seeded in this version (§4).
 |---|---|---|
 | SEC-60 | Hash-pinned lock files; automated dependency-update pull requests | MUST |
 | SEC-61 | CI scans: static analysis (SAST), dependency vulnerabilities, secrets, image and configuration scanning, licence check — tools per ADR | MUST |
-| SEC-62 | Build fails on any critical/high finding unless a documented, time-boxed exception exists | MUST |
+| SEC-62 | Build fails on any critical/high finding unless a documented, time-boxed exception exists. A known vulnerability in an image's base packages that has no fixed version yet is reported on every run and blocks as soon as a fix is published (D-22). | MUST |
 | SEC-63 | SBOM (CycloneDX or SPDX) per deployable image | MUST |
 | SEC-64 | Minimal base images, non-root, read-only root filesystem, dropped capabilities, no privileged mode, resource limits, health checks | MUST |
 | SEC-65 | Image signing and provenance | [P] |

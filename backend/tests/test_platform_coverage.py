@@ -18,18 +18,32 @@ from conftest import pytest_collection_modifyitems
 from hooked_repo import BACKEND_DIR, REPO_DIR, clean_env
 
 NETWORK_MARKER = (
-    "network: needs internet access (Semgrep rules, pip-audit, OSV-Scanner); "
+    "network: needs internet access (Semgrep rules, pip-audit, OSV-Scanner, Trivy); "
     'deselect offline with -m "not network"'
+)
+CONTAINER_MARKER = (
+    "container: needs a running Docker engine (images, Compose stack); "
+    'deselect locally with -m "not container"'
 )
 PYTEST_TABLE = {
     "ini_options": {
         "addopts": ["--cov", "--cov-report=term-missing", "--strict-markers"],
         "pythonpath": ["tools"],
-        "markers": [NETWORK_MARKER],
+        "markers": [NETWORK_MARKER, CONTAINER_MARKER],
     }
 }
 COVERAGE_TABLE = {
-    "run": {"source_pkgs": ["cva", "security_gate", "verified_binary"], "branch": True},
+    "run": {
+        "source_pkgs": [
+            "cva",
+            "security_gate",
+            "verified_binary",
+            "stack",
+            "osv_release",
+            "trivy_release",
+        ],
+        "branch": True,
+    },
     "report": {"fail_under": 80, "precision": 2},
 }
 OTHER_CONFIG_FILES = (
@@ -474,17 +488,32 @@ def test_plt_011_no_test_is_skipped() -> None:
 
 
 class _Item:
-    def __init__(self, fixtures: tuple[str, ...], marked: bool) -> None:
+    def __init__(self, fixtures: tuple[str, ...], marked: tuple[str, ...]) -> None:
         self.nodeid = "probe"
         self.fixturenames = fixtures
         self._marked = marked
 
     def get_closest_marker(self, name: str) -> object:
-        return object() if self._marked and name == "network" else None
+        return object() if name in self._marked else None
 
 
-@pytest.mark.parametrize("fixture", ["semgrep_rules", "osv_program", "online"])
+@pytest.mark.parametrize(
+    "fixture", ["semgrep_rules", "osv_program", "trivy_program", "online"]
+)
 def test_plt_011_network_test_without_the_marker_is_refused(fixture: str) -> None:
-    pytest_collection_modifyitems([_Item((fixture,), marked=True)])
+    pytest_collection_modifyitems([_Item((fixture,), marked=("network", "container"))])
     with pytest.raises(pytest.UsageError, match="network"):
-        pytest_collection_modifyitems([_Item((fixture,), marked=False)])
+        pytest_collection_modifyitems([_Item((fixture,), marked=("container",))])
+
+
+@pytest.mark.parametrize("fixture", ["stack_up", "built_images"])
+def test_plt_018_container_test_without_the_marker_is_refused(fixture: str) -> None:
+    pytest_collection_modifyitems([_Item((fixture,), marked=("network", "container"))])
+    with pytest.raises(pytest.UsageError, match="container"):
+        pytest_collection_modifyitems([_Item((fixture,), marked=("network",))])
+
+
+def test_plt_018_ci_never_deselects_the_container_tests() -> None:
+    """The backend job's only pytest run has no -m, -k or deselection (as above)."""
+    test_plt_011_ci_never_deselects_the_network_tests()
+    assert CONTAINER_MARKER in PYTEST_TABLE["ini_options"]["markers"]

@@ -3,7 +3,7 @@ name = "cva"
 version = "0.0.0"
 description = "Collateral Value Assurance backend (CVA-SPEC v1.0, Demo 1)"
 requires-python = "==3.12.*"
-dependencies = []
+dependencies = ["fastapi==0.168.1", "uvicorn==0.57.0"]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
@@ -12,6 +12,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "bandit==1.9.4",
+    "httpx==0.29.0",
     "import-linter>=2.18",
     "mypy==2.5.0",
     "pip-audit==2.10.1",
@@ -40,7 +41,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "src,tools"
 packages = ["cva.domain", "cva.application", "cva.ports"]
-modules = ["security_gate", "verified_binary"]
+modules = ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release"]
 
 [tool.importlinter]
 root_package = "cva"
@@ -83,11 +84,12 @@ allowed_imports = ["cva.interfaces.platform.wiring -> cva.adapters", "cva.interf
 addopts = ["--cov", "--cov-report=term-missing", "--strict-markers"]
 pythonpath = ["tools"]
 markers = [
-    "network: needs internet access (Semgrep rules, pip-audit, OSV-Scanner); deselect offline with -m \"not network\"",
+    "network: needs internet access (Semgrep rules, pip-audit, OSV-Scanner, Trivy); deselect offline with -m \"not network\"",
+    "container: needs a running Docker engine (images, Compose stack); deselect locally with -m \"not container\"",
 ]
 
 [tool.coverage.run]
-source_pkgs = ["cva", "security_gate", "verified_binary"]
+source_pkgs = ["cva", "security_gate", "verified_binary", "stack", "osv_release", "trivy_release"]
 branch = true
 
 [tool.coverage.report]

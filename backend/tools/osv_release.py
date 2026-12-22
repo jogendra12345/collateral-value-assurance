@@ -10,8 +10,7 @@ import socket
 import urllib.request
 from pathlib import Path
 
-from hooked_repo import REPO_DIR
-
+REPO_DIR = Path(__file__).resolve().parents[2]
 VERSION = "2.7.1"
 CHECKSUMS = REPO_DIR / ".github" / "osv-scanner" / "osv-scanner_SHA256SUMS"
 # SHA-256 of the checksums file as published with the release (GitHub's digest).

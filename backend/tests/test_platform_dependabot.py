@@ -25,6 +25,8 @@ def test_plt_012_dependabot_config_matches_the_spec() -> None:
             _update("uv", "/backend"),
             _update("uv", "/.github/semgrep"),
             _update("npm", "/frontend"),
+            _update("docker", "/backend"),
+            _update("docker", "/frontend"),
             _update("github-actions", "/"),
         ],
     }

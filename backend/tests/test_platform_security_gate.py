@@ -232,7 +232,7 @@ def test_plt_013_quoted_iso_date_is_accepted(root: Path) -> None:
 
 
 def test_plt_013_unknown_scanner_fails(root: Path) -> None:
-    _write(root, [_entry(scanner="trivy")])
+    _write(root, [_entry(scanner="probe-scanner")])
     assert "unknown scanner" in _problem(root)
 
 

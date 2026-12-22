@@ -1,0 +1,46 @@
+# PLT-018: the stack as it exists today (ADR-0007). Started by `make up`.
+# Secrets reach containers only as files (PLT-016). Host ports are for dev only and
+# bound to 127.0.0.1 (SEC-29; closed outside dev in F1e-4b).
+name: cva
+
+services:
+  api:
+    build:
+      context: ../backend
+    image: cva/api:local
+    command: ["python", "-m", "cva.interfaces.http"]
+    environment:
+      APP_ENV: dev
+      CVA_SECRETS_DIR: /run/secrets
+      CVA_REQUIRED_SECRETS: app_secret_key
+    secrets:
+      - app_secret_key
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status != 200)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  web:
+    build:
+      context: ../frontend
+    image: cva/web:local
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+secrets:
+  app_secret_key:
+    file: ../secrets/app_secret_key

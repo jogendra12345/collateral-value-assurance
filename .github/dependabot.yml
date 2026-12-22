@@ -30,6 +30,25 @@ updates:
     labels:
       - "no-spec-change"
       - "dependencies"
+  # PLT-018: new base-image digests in the FROM lines.
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

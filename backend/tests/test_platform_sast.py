@@ -146,6 +146,7 @@ def test_plt_014_bandit_command_matches_the_spec() -> None:
         "high",
         "-f",
         "json",
+        "-q",
     )
 
 
