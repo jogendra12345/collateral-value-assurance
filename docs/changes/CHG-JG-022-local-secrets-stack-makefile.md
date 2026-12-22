@@ -68,5 +68,5 @@ Housekeeping: F1d ticked in docs/plan/build-order.md; CHG-JG-021 #22 (merged).
 - Linux check of decision 8 in Docker Desktop's Linux VM: a `0700` folder owned by uid 1001 with a `0644` secret file, bind-mounted into `cva/api:local` as user 10001: ready; the same with `0600`: not ready.
 - `pre-commit run --all-files`: all hooks passed.
 - Estimate: paused (F1)
-- Pull request: not opened yet
+- Pull request: #26
 ## Review         (added by /explain-diff when a human review is done)
