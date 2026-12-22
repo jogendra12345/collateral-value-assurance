@@ -4,7 +4,7 @@ CVA gives a bank's valuation team continuous assurance on the collateral behind 
 
 What to build is defined in [CVA-SPEC.md](CVA-SPEC.md); why decisions were made is in [docs/architecture/adr/](docs/architecture/adr/); the build plan is [docs/plan/build-order.md](docs/plan/build-order.md); changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
-## Repository layout (ADR-0007)
+## Repository layout (ADR-0018)
 
 | Folder | Holds | Status |
 |---|---|---|
