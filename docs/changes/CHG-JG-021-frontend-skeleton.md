@@ -49,5 +49,5 @@ Housekeeping: F1f-1, F1f-1c, F1f-1d and F1f-1e ticked; CHG-JG-020 #21 (merged).
   - `pre-commit run --all-files`: all nine hooks passed (four backend, three frontend, gitleaks, actionlint).
   - Telemetry: `next telemetry status` through `telemetry.env` says opted out; without it, enabled.
 - Estimate: paused (F1)
-- Pull request: not opened yet
+- Pull request: #22
 ## Review         (added by /explain-diff when a human review is done)
