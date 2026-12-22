@@ -38,12 +38,16 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     )
     assert pyproject["project"]["name"] == "cva"
     assert pyproject["project"]["requires-python"] == "==3.12.*"
-    assert pyproject["project"]["dependencies"] == []
+    assert pyproject["project"]["dependencies"] == [
+        "fastapi==0.168.1",
+        "uvicorn==0.57.0",
+    ]
     dev_dependencies = pyproject["dependency-groups"]["dev"]
     assert [
         requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies
     ] == [
         "bandit",
+        "httpx",
         "import-linter",
         "mypy",
         "pip-audit",

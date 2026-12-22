@@ -93,7 +93,13 @@ def test_plt_006_mypy_configuration_matches_the_spec() -> None:
         "strict": True,
         "mypy_path": "src,tools",
         "packages": ["cva.domain", "cva.application", "cva.ports"],
-        "modules": ["security_gate", "verified_binary"],
+        "modules": [
+            "security_gate",
+            "verified_binary",
+            "stack",
+            "osv_release",
+            "trivy_release",
+        ],
     }
 
 
@@ -167,7 +173,10 @@ def test_plt_006_type_error_in_strict_layer_is_caught(
     ['x: int = "not an int"\n', "def f(x):\n    return x\n"],
     ids=["type-error", "untyped-function"],
 )
-@pytest.mark.parametrize("tool", ["security_gate", "verified_binary"])
+@pytest.mark.parametrize(
+    "tool",
+    ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release"],
+)
 def test_plt_006_type_error_in_a_security_tool_is_caught(
     backend_copy: Path, tool: str, source: str
 ) -> None:

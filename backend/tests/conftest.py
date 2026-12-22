@@ -7,24 +7,31 @@ import hooked_repo as hooks
 import osv_release
 import pytest
 import security_gate
+import trivy_release
+from container import SMOKE_PROJECT, copy_repository, docker, make
 
 # PLT-011: a test that uses one of these fixtures needs the network and must carry
 # the `network` marker, so it can be deselected offline (never in CI).
-NETWORK_FIXTURES = {"semgrep_rules", "osv_program", "online"}
+NETWORK_FIXTURES = {"semgrep_rules", "osv_program", "trivy_program", "online"}
+# PLT-018: a test that uses one of these fixtures needs a running Docker engine and
+# must carry the `container` marker, so it can be deselected locally (never in CI).
+CONTAINER_FIXTURES = {"stack_up", "built_images"}
+MARKER_FIXTURES = {"network": NETWORK_FIXTURES, "container": CONTAINER_FIXTURES}
 
 
 def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
-    unmarked = [
-        item.nodeid
-        for item in items
-        if NETWORK_FIXTURES & set(getattr(item, "fixturenames", ()))
-        and item.get_closest_marker("network") is None
-    ]
-    if unmarked:
-        raise pytest.UsageError(
-            "Tests that need the network must carry @pytest.mark.network: "
-            + ", ".join(unmarked)
-        )
+    for marker, fixtures in MARKER_FIXTURES.items():
+        unmarked = [
+            item.nodeid
+            for item in items
+            if fixtures & set(getattr(item, "fixturenames", ()))
+            and item.get_closest_marker(marker) is None
+        ]
+        if unmarked:
+            raise pytest.UsageError(
+                f"Tests that need these fixtures must carry @pytest.mark.{marker}: "
+                + ", ".join(unmarked)
+            )
 
 
 @pytest.fixture(scope="session")
@@ -69,3 +76,39 @@ def _osv_program_once(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def osv_program(_osv_program_once: Path) -> Path:
     """The checksum-verified OSV-Scanner release, downloaded once (PLT-015)."""
     return _osv_program_once
+
+
+@pytest.fixture(scope="session")
+def _trivy_program_once(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return trivy_release.download(tmp_path_factory.mktemp("trivy"))
+
+
+@pytest.fixture
+def trivy_program(_trivy_program_once: Path) -> Path:
+    """The checksum-verified Trivy release, downloaded once (PLT-020)."""
+    return _trivy_program_once
+
+
+@pytest.fixture(scope="session")
+def built_images() -> list[str]:
+    """The real images, built from the working tree (PLT-018, PLT-020)."""
+    result = docker(hooks.REPO_DIR, "compose", "-f", "deploy/compose.yaml", "build")
+    assert result.returncode == 0, result.stdout + result.stderr
+    return ["cva/api:local", "cva/web:local"]
+
+
+@pytest.fixture(scope="session")
+def stack_up(
+    tmp_path_factory: pytest.TempPathFactory, built_images: list[str]
+) -> Iterator[Path]:
+    """`make secrets` and `make up` in a temporary copy, then `make down` (PLT-018)."""
+    copy = tmp_path_factory.mktemp("stack")
+    copy_repository(copy)
+    try:
+        for target in ("secrets", "up"):
+            result = make(target, cwd=copy, project=SMOKE_PROJECT)
+            assert result.returncode == 0, result.stdout + result.stderr
+        yield copy
+    finally:
+        down = make("down", cwd=copy, project=SMOKE_PROJECT)
+        assert down.returncode == 0, down.stdout + down.stderr

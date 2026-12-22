@@ -28,6 +28,7 @@ ACTIONS = {
     "astral-sh/setup-uv": ("36300bab3f61b84e19f32b6bd26b7897f3c7e951", "v10.4.2"),
     "actions/cache": ("55cc8345863c7cc4c66a329aec7e433d2d1c52a9", "v6.1.0"),
     "actions/setup-node": ("8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce", "v7.2.0"),
+    "actions/upload-artifact": ("cf430e030ddbb5b0abf93d22962f4752f3646cd9", "v7.0.2"),
 }
 BACKEND_STEPS = [
     "actions/checkout",
@@ -161,7 +162,7 @@ FRONTEND_JOB = {
 BACKEND_JOB = {
     "name": "backend",
     "runs-on": "ubuntu-latest",
-    "timeout-minutes": 30,
+    "timeout-minutes": 45,
     "defaults": {"run": {"working-directory": "backend"}},
     "steps": [
         {"name": "Check out the repository", "uses": _uses("actions/checkout")},
@@ -222,6 +223,7 @@ def test_plt_009_workflow_triggers_and_permissions() -> None:
         "sast",
         "dependency-scan",
         "frontend",
+        "images",
     }
 
 
@@ -387,10 +389,12 @@ def test_plt_010_missing_download_timeout_is_detected(tmp_path: Path) -> None:
     assert download_timeout(copy) is None
 
 
-def test_plt_009_every_job_has_a_30_minute_timeout() -> None:
+def test_plt_009_every_job_has_its_timeout() -> None:
+    """45 minutes for `backend` (image builds and the stack in its tests), 30 for
+    every other job."""
     jobs = _workflow()["jobs"]
     assert {name: job.get("timeout-minutes") for name, job in jobs.items()} == {
-        name: 30 for name in jobs
+        name: 45 if name == "backend" else 30 for name in jobs
     }
 
 

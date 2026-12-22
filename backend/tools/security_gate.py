@@ -1,4 +1,4 @@
-"""Security gate for the scanners (PLT-013, PLT-014, PLT-015; SEC-61, SEC-62).
+"""Security gate for the scanners (PLT-013 to PLT-015, PLT-020; SEC-61 to SEC-63).
 
 For one scanner it validates the exceptions file, runs the scanner with its fixed
 command, removes the findings an exception covers, and fails if a blocking finding
@@ -30,13 +30,25 @@ SEMGREP_PROJECT = ROOT / ".github" / "semgrep"
 EXCEPTIONS_FILE = Path("config") / "security-exceptions.yaml"
 SETTING_FILE = Path("config") / "defaults" / "security-gate.yaml"
 SETTING = "exception_max_days_ahead"
-SCANNERS = ("bandit", "semgrep", "pip-audit", "osv-scanner")
+SCANNERS = ("bandit", "semgrep", "pip-audit", "osv-scanner", "trivy")
 SAST_SCANNERS = ("bandit", "semgrep")
 FIELDS = ("scanner", "id", "scope", "owner", "reason", "expires")
 ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 GLOB_CHARACTERS = frozenset("*?[]")
 
-BANDIT_ARGS = ("-r", "src", "tests", "tools", "--severity-level", "high", "-f", "json")
+# -q: above 50 files Bandit prints a progress bar on stdout at log level INFO,
+# which would break the JSON; -q raises the level and changes no finding.
+BANDIT_ARGS = (
+    "-r",
+    "src",
+    "tests",
+    "tools",
+    "--severity-level",
+    "high",
+    "-f",
+    "json",
+    "-q",
+)
 SEMGREP_RULES_REPO = "https://github.com/semgrep/semgrep-rules"
 SEMGREP_RULES_COMMIT = "42b26ef1bb1f6335270e25cc27133deb16edd416"
 SEMGREP_ARGS = (
@@ -49,6 +61,11 @@ SEMGREP_ARGS = (
 )
 # The folders of the pinned rules that the gate runs (PLT-014).
 SEMGREP_RULE_FOLDERS = ("python", "javascript", "typescript")
+# Trivy (PLT-020): LOW and MEDIUM never block; HIGH, CRITICAL and any other
+# severity (Trivy's UNKNOWN, or a new one) block once a fixed version exists.
+TRIVY_NOT_BLOCKING = frozenset({"LOW", "MEDIUM"})
+TRIVY_SCAN_ARGS = ("image", "--scanners", "vuln,secret", "--format", "json", "--quiet")
+TRIVY_SBOM_ARGS = ("image", "--format", "cyclonedx", "--quiet")
 # Every other Semgrep severity blocks: WARNING, ERROR, MEDIUM, HIGH, CRITICAL, and
 # any severity Semgrep may add later (fail closed).
 SEMGREP_NOT_BLOCKING = frozenset({"INFO", "LOW"})
@@ -242,8 +259,13 @@ def normalise(name: str) -> str:
 
 
 def _scope_key(entry: Entry) -> str:
-    """The scope as matching compares it: a path, or a normalised package name."""
-    return entry.scope if entry.scanner in SAST_SCANNERS else normalise(entry.scope)
+    """The scope as matching compares it: a path (a SAST file, or a file in an
+    image, which starts with "/"), or a normalised package name."""
+    if entry.scanner in SAST_SCANNERS or (
+        entry.scanner == "trivy" and entry.scope.startswith("/")
+    ):
+        return entry.scope
+    return normalise(entry.scope)
 
 
 def covers(entry: Entry, finding: Finding) -> bool:
@@ -251,7 +273,7 @@ def covers(entry: Entry, finding: Finding) -> bool:
         return False
     if entry.id not in (finding.id, *finding.aliases):
         return False
-    if finding.scanner in SAST_SCANNERS:
+    if finding.scanner in SAST_SCANNERS or finding.path:
         return finding.path == entry.scope
     return _scope_key(entry) == finding.package
 
@@ -447,11 +469,63 @@ def osv_findings(data: object) -> list[Finding]:
     return findings
 
 
+def _trivy_vulnerability(image: str, vuln: object) -> Finding:
+    keys = ("VulnerabilityID", "PkgName", "InstalledVersion", "Severity")
+    item = _mapping(vuln, keys, "trivy")
+    package = normalise(str(item["PkgName"]))
+    severity = str(item["Severity"]).upper()
+    fixed = bool(str(item.get("FixedVersion") or "").strip())
+    return Finding(
+        scanner="trivy",
+        id=str(item["VulnerabilityID"]),
+        aliases=(),
+        location=f"{image} {package}=={item['InstalledVersion']}",
+        path="",
+        package=package,
+        blocking=fixed and severity not in TRIVY_NOT_BLOCKING,
+    )
+
+
+def _trivy_secret(image: str, target: str, secret: object) -> Finding:
+    item = _mapping(secret, ("RuleID", "StartLine"), "trivy")
+    return Finding(
+        scanner="trivy",
+        id=str(item["RuleID"]),
+        aliases=(),
+        location=f"{image} {target}:{item['StartLine']}",
+        path=target,
+        package="",
+        blocking=True,
+    )
+
+
+def trivy_findings(data: object) -> list[Finding]:
+    """Findings from one Trivy JSON report per image (vulnerabilities, secrets)."""
+    findings = []
+    for report_data in _list(data, "trivy"):
+        top = _mapping(report_data, ("ArtifactName",), "trivy")
+        image = str(top["ArtifactName"])
+        for result in _list(top.get("Results") or [], "trivy"):
+            item = _mapping(result, ("Target", "Class"), "trivy")
+            if item["Class"] == "secret":
+                secrets = _list(
+                    _mapping(item, ("Secrets",), "trivy")["Secrets"], "trivy"
+                )
+                findings += [
+                    _trivy_secret(image, str(item["Target"]), s) for s in secrets
+                ]
+            else:
+                vulns = _list(item.get("Vulnerabilities") or [], "trivy")
+                findings += [_trivy_vulnerability(image, v) for v in vulns]
+    return findings
+
+
 PARSERS: dict[str, Callable[[object], list[Finding]]] = {
     "bandit": bandit_findings,
     "semgrep": semgrep_findings,
     "pip-audit": pip_audit_findings,
     "osv-scanner": osv_findings,
+    "trivy": trivy_findings,
 }
 
 
@@ -559,6 +633,46 @@ def run_osv_scanner(root: Path, program: Path) -> object:
     return read_output("osv-scanner", result.returncode, result.stdout)
 
 
+def _trivy(program: Path, args: Sequence[str], cache: Path, root: Path) -> str:
+    cache_args = ("--cache-dir", str(cache))
+    result = verified_binary.run(
+        program, (*args, *cache_args), cwd=root, env=_child_env()
+    )
+    if result.returncode != 0:
+        raise GateError(f"trivy exited with code {result.returncode}")
+    return result.stdout
+
+
+def run_trivy(root: Path, program: Path, cache: Path, images: Sequence[str]) -> object:
+    reports = []
+    for image in images:
+        stdout = _trivy(program, (*TRIVY_SCAN_ARGS, image), cache, root)
+        reports.append(read_output("trivy", 0, stdout))
+    return reports
+
+
+def sbom_file(image: str) -> str:
+    """The SBOM file name for an image reference, such as cva-api-local.cdx.json."""
+    return re.sub(r"[^A-Za-z0-9.-]+", "-", image) + ".cdx.json"
+
+
+def write_sboms(
+    root: Path, program: Path, cache: Path, images: Sequence[str], output: Path
+) -> None:
+    """A CycloneDX SBOM per image (SEC-63)."""
+    output.mkdir(parents=True, exist_ok=True)
+    for image in images:
+        target = output / sbom_file(image)
+        _trivy(program, (*TRIVY_SBOM_ARGS, "--output", str(target), image), cache, root)
+        try:
+            sbom = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise GateError(f"trivy wrote no SBOM for {image}") from error
+        if not isinstance(sbom, dict) or sbom.get("bomFormat") != "CycloneDX":
+            raise GateError(f"trivy did not write a CycloneDX SBOM for {image}")
+        print(f"sbom: {image} -> {target.name}")
+
+
 def _scan(args: argparse.Namespace, root: Path) -> object:
     if args.command == "bandit":
         return run_bandit(root)
@@ -566,6 +680,8 @@ def _scan(args: argparse.Namespace, root: Path) -> object:
         return run_semgrep(root, Path(args.rules))
     if args.command == "pip-audit":
         return run_pip_audit(root)
+    if args.command == "trivy":
+        return run_trivy(root, Path(args.program), Path(args.cache_dir), args.image)
     return run_osv_scanner(root, Path(args.program))
 
 
@@ -582,6 +698,13 @@ def _parser() -> argparse.ArgumentParser:
     commands.add_parser("semgrep").add_argument("--rules", required=True)
     commands.add_parser("pip-audit")
     commands.add_parser("osv-scanner").add_argument("--program", required=True)
+    for name in ("trivy", "sbom"):
+        trivy = commands.add_parser(name)
+        trivy.add_argument("--program", required=True)
+        trivy.add_argument("--cache-dir", required=True)
+        trivy.add_argument("--image", action="append", required=True)
+        if name == "sbom":
+            trivy.add_argument("--output", required=True)
     return parser
 
 
@@ -603,6 +726,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "fetch-semgrep-rules":
             fetch_semgrep_rules(Path(args.folder))
             print(f"semgrep rules at {SEMGREP_RULES_COMMIT}")
+            return 0
+        if args.command == "sbom":
+            write_sboms(
+                Path(args.root),
+                Path(args.program),
+                Path(args.cache_dir),
+                args.image,
+                Path(args.output),
+            )
             return 0
         return _gate(args)
     except (GateError, ValueError) as error:
