@@ -21,6 +21,23 @@ from test_platform_sast import _except_all, _gate, _probe_root
 # locks scanned: jinja2 2.10 in backend/, requests 2.19.1 in .github/semgrep/.
 SEMGREP_DIR = REPO_DIR / ".github" / "semgrep"
 PROBE_PINS = {"backend": "jinja2==2.10", ".github/semgrep": "requests==2.19.1"}
+# The npm lock gets lodash 4.17.15, which has published advisories; it is a
+# hand-written lock file, never installed.
+NPM_PROBE_LOCK = """{
+  "name": "probe",
+  "version": "0.0.0",
+  "lockfileVersion": 3,
+  "requires": true,
+  "packages": {
+    "": {"name": "probe", "version": "0.0.0", "dependencies": {"lodash": "4.17.15"}},
+    "node_modules/lodash": {
+      "version": "4.17.15",
+      "resolved": "https://registry.npmjs.org/lodash/-/lodash-4.17.15.tgz"
+    }
+  }
+}
+"""
+LOCKFILES = ["backend/uv.lock", ".github/semgrep/uv.lock", "frontend/package-lock.json"]
 
 
 def _probe_project(pin: str) -> str:
@@ -105,6 +122,9 @@ def _vulnerable_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
             check=False,
         )
         assert result.returncode == 0, result.stderr
+    (root / "frontend" / "package-lock.json").write_text(
+        NPM_PROBE_LOCK, encoding="utf-8"
+    )
     return root
 
 
@@ -303,9 +323,27 @@ def test_plt_015_osv_scanner_gate_catches_a_vulnerable_pin(
     assert "blocking: osv-scanner " in output
     assert " jinja2==2.10" in output
     assert " requests==2.19.1" in output
+    assert " lodash==4.17.15" in output
     _except_all(vulnerable_root, output)
     code, output = _gate(capsys, *args)
     assert code == 0, output
+
+
+@pytest.mark.network
+def test_plt_015_missing_npm_lock_fails_the_osv_scanner_gate(
+    vulnerable_root: Path, osv_program: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    lock = vulnerable_root / "frontend" / "package-lock.json"
+    lock.unlink()
+    try:
+        args = ("--root", str(vulnerable_root), "osv-scanner")
+        code, output = _gate(capsys, *args, "--program", str(osv_program))
+    finally:
+        lock.write_text(NPM_PROBE_LOCK, encoding="utf-8")
+    assert code != 0, output
+    assert "blocking: osv-scanner " not in output
+    # OSV-Scanner exits with 127 when a lockfile it was given does not exist.
+    assert "osv-scanner exited with code 127" in output
 
 
 @pytest.mark.network
@@ -324,14 +362,16 @@ def test_plt_015_osv_scanner_gate_passes_on_the_current_lock(
     assert code == 0, output
 
 
-def test_plt_015_scans_exactly_the_two_locks() -> None:
+def test_plt_015_scans_exactly_the_locks() -> None:
+    """pip-audit reads the two uv.lock files; OSV-Scanner also the npm lock."""
     assert security_gate.LOCKED_PROJECTS == ("backend", ".github/semgrep")
     lockfiles = [
         security_gate.OSV_ARGS[i + 1]
         for i, arg in enumerate(security_gate.OSV_ARGS)
         if arg == "--lockfile"
     ]
-    assert lockfiles == [f"{p}/uv.lock" for p in security_gate.LOCKED_PROJECTS]
+    assert lockfiles == LOCKFILES
+    assert lockfiles[:2] == [f"{p}/uv.lock" for p in security_gate.LOCKED_PROJECTS]
 
 
 def test_plt_015_missing_semgrep_lock_fails_the_pip_audit_gate(

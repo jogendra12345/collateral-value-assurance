@@ -1,5 +1,6 @@
-# PLT-012: weekly updates for the backend's Python dependencies and the GitHub
-# Actions, only for releases at least 7 days old (SEC-60, ADR-0017).
+# PLT-012: weekly updates for the backend's Python dependencies, the frontend's
+# npm dependencies and the GitHub Actions, only for releases at least 7 days old
+# (SEC-60, ADR-0017).
 version: 2
 updates:
   - package-ecosystem: "uv"
@@ -13,6 +14,15 @@ updates:
       - "dependencies"
   - package-ecosystem: "uv"
     directory: "/.github/semgrep"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "npm"
+    directory: "/frontend"
     schedule:
       interval: "weekly"
     cooldown:

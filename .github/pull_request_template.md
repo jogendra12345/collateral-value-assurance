@@ -11,8 +11,8 @@ ADR (if any): ADR-<NNNN>
 - [ ] Estimate recorded with /estimate before work started, or `paused (F1)`
 - [ ] Spec updated and approved before the code
 - [ ] Every new requirement ID has a passing test with that ID in its name
-- [ ] Local hooks installed (`uv run --directory backend pre-commit install`) and passing
-- [ ] Required CI checks green: `backend`, `spec-check`, `secrets`
+- [ ] Local hooks installed (`uv run --directory backend pre-commit install`, after `npm ci --prefix frontend`) and passing
+- [ ] All required checks pass
 - [ ] Every /code-review and /security-review finding fixed or answered
 - [ ] Human review done, and recorded in the change record (if required by /explain-diff) (ENG-12)
 - [ ] Independent review in a fresh Claude Code session against REVIEW.md, no open Important findings (REVIEW.md's "Important" is TST-21's "high")

@@ -27,7 +27,7 @@ Rule: data first, then the engine, then the screens. Never build something befor
   - [x] F1b-2 mypy `--strict` on `cva.domain`, `cva.application` and `cva.ports`; test: a type error in each strict layer is caught (ENG-1, ADR-0017). `/estimate` after F1b-1 is merged
   - [x] F1c-1 pre-commit with the four backend hooks: pre-commit as a backend development dependency and a repo-root `.pre-commit-config.yaml` running `uv run` ruff check, ruff format --check, mypy and lint-imports in `backend/`; test: a lint error and a type error are each blocked and a clean commit passes (ENG-11, ADR-0017)
   - [x] F1c-2 gitleaks secret scan in pre-commit, version pinned; test: a fake secret is blocked and a clean commit passes (SEC-28, ENG-11). `/estimate` after F1c-1 is merged
-  - [ ] F1f-1 CI pipeline (§19, ADR-0017), split for `/estimate` and built in this order; Trivy, image scans and SBOM (SEC-63, SEC-64) come with F1e when images exist:
+  - [x] F1f-1 CI pipeline (§19, ADR-0017), split for `/estimate` and built in this order; Trivy, image scans and SBOM (SEC-63, SEC-64) come with F1e when images exist:
     - [x] F1f-1a Backend checks in CI: `ci.yml` job on every pull request and `main` with hash-locked install, ruff check, ruff format --check, mypy, lint-imports and pytest; third-party actions pinned to commit SHAs; add `config/`, `prompts/` and `deploy/` to `CODE_PATHS` and fix its §8.6 comment; test: actionlint, and proof that a pull request with a lint error fails CI (ENG-7, ENG-11, ADR-0017)
     - [x] F1f-1b gitleaks in CI, full history, version pinned (SEC-28, SEC-61, ADR-0017), split for `/estimate`:
       - [x] F1f-1b-1 gitleaks release download, checked against SHA-256 checksums pinned in the repo, for the machine running the tests (Windows and Linux); test: on a temporary repository a fake secret in an earlier commit, deleted later, is found by `gitleaks git --redact` with the default rules, and a clean history passes
@@ -36,9 +36,9 @@ Rule: data first, then the engine, then the screens. Never build something befor
       - [x] F1f-1g-1 Coverage measured, overall gate: pytest-cov configured in `backend/pyproject.toml`, `src/cva` only with branch coverage, fail-under 80, run by `uv run pytest` and so by the backend CI job; test: a temporary copy below 80% fails and at or above passes
       - [x] F1f-1g-2 Domain + application gate: ≥ 90% for the two together, passing while they hold no executable code; tests: below fails, at or above passes, empty layers pass
     - [x] F1f-1f Dependabot for uv and GitHub Actions; test: the configuration is valid and lists both (SEC-60)
-    - [ ] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
-    - [ ] F1f-1d SAST: Semgrep CE and Bandit in CI, failing on high or critical unless excepted; test: a known-bad pattern is caught (SEC-61, SEC-62)
-    - [ ] F1f-1e Dependency scans: pip-audit and OSV-Scanner from `uv.lock` in CI; test: a known-vulnerable pin is caught (SEC-61, SEC-62)
+    - [x] F1f-1c Scanner exceptions file: one file, each entry with owner, reason, scope and expiry; an expired or incomplete entry fails the build; test: each case fails (SEC-62). Before F1f-1d and F1f-1e
+    - [x] F1f-1d SAST: Semgrep CE and Bandit in CI, failing on high or critical unless excepted; test: a known-bad pattern is caught (SEC-61, SEC-62)
+    - [x] F1f-1e Dependency scans: pip-audit and OSV-Scanner from `uv.lock` in CI; test: a known-vulnerable pin is caught (SEC-61, SEC-62)
   - [x] F1f-2 Pull request template, CHANGELOG and README start (documents only; ENG-12, ENG-15)
   - [ ] F1d Frontend skeleton with strict typing and lint, with a test (ENG-2)
   - [ ] F1e-4c Secrets from Compose secret files (SEC-28): local secrets setup (git-ignored secrets folder and a make target that generates local random secrets), and a test that scans the repository and any compose files and images that exist for secrets. Creates the first Makefile. Before F1e-1, which uses these secret files
@@ -48,6 +48,7 @@ Rule: data first, then the engine, then the screens. Never build something befor
   - [ ] F1e-4a Container hardening (SEC-64), with a test: non-root, read-only root filesystem
   - [ ] F1e-4b No internal services on host ports outside dev (SEC-29), with a test
 - [ ] **F2** Login screen S1 and sessions (§17.2, ADR-0013)
+  - [ ] Frontend coverage gate: Vitest coverage at least 70% on logic components, threshold enforced in CI (TST-2; deferred from F1d by CHG-JG-021 because the start page has no logic component)
 - [ ] **F3** Authorisation and the §4.1 permissions, with the matrix test (SEC-16 to SEC-19)
 - [ ] **F4** Audit chain and anchoring (§17.5, ADR-0014)
 - [ ] **F5** Audit log screen S10 (SEC-24)
