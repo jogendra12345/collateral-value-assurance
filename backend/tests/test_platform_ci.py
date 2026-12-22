@@ -159,6 +159,41 @@ FRONTEND_JOB = {
         {"name": "Build", "run": "npm run build"},
     ],
 }
+# PLT-021, D-24: on Linux Docker Engine, `proxy` (edge, masquerade off) has no way
+# out. Exit code 3 means "blocked"; any other failure of the probe fails the step.
+PROXY_PROOF_SCRIPT = "\n".join(
+    [
+        "set -euo pipefail",
+        "probe='import socket, sys",
+        "try:",
+        "    socket.create_connection((sys.argv[1], 443), timeout=10).close()",
+        "except OSError as error:",
+        '    print("blocked:", sys.argv[1], type(error).__name__)',
+        "    sys.exit(3)",
+        'print("connected:", sys.argv[1])\'',
+        "reach() {",
+        '  container=$(docker compose -f ../deploy/compose.yaml ps --quiet "$1")',
+        '  docker run --rm --network "container:$container" --entrypoint python '
+        + 'cva/api:local -c "$probe" "$2"',
+        "}",
+        "for host in example.com generativelanguage.googleapis.com; do",
+        '  status=0; reach proxy "$host" || status=$?',
+        '  if [ "$status" -ne 3 ]; then',
+        '    echo "::error::proxy must have no way out to $host:443 (exit $status)"',
+        "    exit 1",
+        "  fi",
+        "done",
+        "# The same probe from egress-proxy must connect: a broken probe cannot pass.",
+        "reach egress-proxy generativelanguage.googleapis.com",
+        "",
+    ]
+)
+# PLT-009 steps 14 to 16: start the stack, the Linux proof, stop the stack.
+PROOF_STEPS = [
+    "make -C .. secrets\nmake -C .. up\n",
+    PROXY_PROOF_SCRIPT,
+    "make -C .. down",
+]
 BACKEND_JOB = {
     "name": "backend",
     "runs-on": "ubuntu-latest",
@@ -201,6 +236,16 @@ BACKEND_JOB = {
             "name": "Coverage of the security tools",
             "run": TOOLS_GATE_COMMAND,
         },
+        {
+            "name": "Start the stack",
+            "run": "make -C .. secrets\nmake -C .. up\n",
+        },
+        {
+            "name": "proxy has no way out (Linux Docker Engine)",
+            "shell": "bash",
+            "run": PROXY_PROOF_SCRIPT,
+        },
+        {"name": "Stop the stack", "if": "always()", "run": "make -C .. down"},
     ],
 }
 
@@ -241,7 +286,7 @@ def test_plt_009_backend_job_runs_the_checks_in_order() -> None:
     job = _workflow()["jobs"]["backend"]
     assert job == BACKEND_JOB
     commands = [step.get("run") or step["uses"].split("@")[0] for step in job["steps"]]
-    assert commands == BACKEND_STEPS
+    assert commands == BACKEND_STEPS + PROOF_STEPS
 
 
 def test_plt_009_every_action_in_every_workflow_is_pinned() -> None:
@@ -286,7 +331,8 @@ def test_plt_009_spec_check_job_is_kept_and_fixed() -> None:
     }
     assert set(check) == {"name", "run"}
     assert "§8.6" not in text
-    assert "ADR-0007" in text
+    assert "ADR-0018 repository layout" in text
+    assert "ADR-0007" not in text
 
 
 def test_plt_009_config_has_the_pinned_actionlint_hook() -> None:

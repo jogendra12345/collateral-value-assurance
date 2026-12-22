@@ -7,6 +7,7 @@ import hooked_repo as hooks
 import osv_release
 import pytest
 import security_gate
+import stack
 import trivy_release
 from container import SMOKE_PROJECT, copy_repository, docker, make
 
@@ -94,7 +95,7 @@ def built_images() -> list[str]:
     """The real images, built from the working tree (PLT-018, PLT-020)."""
     result = docker(hooks.REPO_DIR, "compose", "-f", "deploy/compose.yaml", "build")
     assert result.returncode == 0, result.stdout + result.stderr
-    return ["cva/api:local", "cva/web:local"]
+    return list(stack.IMAGES)
 
 
 @pytest.fixture(scope="session")

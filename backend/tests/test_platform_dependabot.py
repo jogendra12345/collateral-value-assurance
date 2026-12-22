@@ -7,14 +7,30 @@ DEPENDABOT = REPO_DIR / ".github" / "dependabot.yml"
 LABELS = ["no-spec-change", "dependencies"]
 
 
-def _update(ecosystem: str, directory: str) -> dict[str, object]:
-    return {
+def _update(
+    ecosystem: str, directory: str, ignore: list[dict[str, object]] | None = None
+) -> dict[str, object]:
+    update: dict[str, object] = {
         "package-ecosystem": ecosystem,
         "directory": directory,
         "schedule": {"interval": "weekly"},
         "cooldown": {"default-days": 7},
         "labels": LABELS,
     }
+    if ignore is not None:
+        update["ignore"] = ignore
+    return update
+
+
+# PLT-012 (product owner, 22 Dec 2026): Python 3.12 patches only; the uv image moves
+# by hand with CI's uv and uv_build; no Node.js major versions.
+BACKEND_IGNORE = [
+    {"dependency-name": "python", "versions": [">= 3.13"]},
+    {"dependency-name": "*astral-sh/uv"},
+]
+FRONTEND_IGNORE = [
+    {"dependency-name": "node", "update-types": ["version-update:semver-major"]}
+]
 
 
 def test_plt_012_dependabot_config_matches_the_spec() -> None:
@@ -25,8 +41,10 @@ def test_plt_012_dependabot_config_matches_the_spec() -> None:
             _update("uv", "/backend"),
             _update("uv", "/.github/semgrep"),
             _update("npm", "/frontend"),
-            _update("docker", "/backend"),
-            _update("docker", "/frontend"),
+            _update("docker", "/backend", BACKEND_IGNORE),
+            _update("docker", "/frontend", FRONTEND_IGNORE),
+            _update("docker", "/deploy/egress-proxy"),
+            _update("docker", "/deploy/proxy"),
             _update("github-actions", "/"),
         ],
     }

@@ -38,6 +38,7 @@ WORKING = {
     "up": [
         f"{UV} python tools/stack.py check-secrets",
         f"{COMPOSE} up --build --wait --wait-timeout 300",
+        f"{UV} python tools/stack.py address",
     ],
     "down": [f"{COMPOSE} down"],
     "check": [

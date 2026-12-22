@@ -3,6 +3,7 @@
 Run in backend/: uv run python tools/stack.py <command>
 - secrets: create each missing secret file listed in config/defaults/secrets.yaml
 - check-secrets: stop `make up` when a secret file is missing
+- address: print the app's address, read from the running proxy (PLT-018)
 - security: every security gate on the working tree (PLT-013 to PLT-015, PLT-020)
 - not-built <target>: say that a Makefile command is not built yet, and fail
 Secret values are never printed.
@@ -12,6 +13,7 @@ import argparse
 import io
 import re
 import secrets
+import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
@@ -26,18 +28,22 @@ ROOT = Path(__file__).resolve().parents[2]
 SECRETS_LIST = Path("config") / "defaults" / "secrets.yaml"
 SECRET_NAME = re.compile(r"[a-z0-9_]+")
 # A Compose service's environment may hold only these names, none of them secret.
-# CVA_REQUIRED_SECRETS holds secret names, never values (D-23).
+# CVA_REQUIRED_SECRETS holds secret names, never values (D-23); HTTPS_PROXY and
+# NO_PROXY send api's outbound calls through egress-proxy (PLT-021).
 ENVIRONMENT_ALLOW_LIST = frozenset(
     {
         "APP_ENV",
         "CVA_SECRETS_DIR",
         "CVA_REQUIRED_SECRETS",
+        "HTTPS_PROXY",
+        "NO_PROXY",
         "NEXT_TELEMETRY_DISABLED",
         "HOSTNAME",
         "PORT",
     }
 )
-IMAGES = ("cva/api:local", "cva/web:local")
+# Every image the Compose file builds (PLT-020).
+IMAGES = ("cva/api:local", "cva/web:local", "cva/egress-proxy:local", "cva/proxy:local")
 NOT_BUILT = {
     "ingest": "A1",
     "snapshot": "the snapshot/reset item of §8.4",
@@ -155,11 +161,28 @@ def not_built(target: str) -> int:
     return NOT_BUILT_EXIT
 
 
+def address(root: Path) -> int:
+    """Print the app's address as Docker published it for proxy (PLT-018, PLT-023)."""
+    result = subprocess.run(
+        ["docker", "compose", "-f", "deploy/compose.yaml", "port", "proxy", "8080"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        print(result.stderr.strip())
+        return result.returncode
+    print(f"CVA is up: http://{result.stdout.strip()}/")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("secrets")
     commands.add_parser("check-secrets")
+    commands.add_parser("address")
     commands.add_parser("security")
     commands.add_parser("not-built").add_argument("target", choices=sorted(NOT_BUILT))
     args = parser.parse_args(argv)
@@ -170,6 +193,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return not_built(args.target)
     if args.command == "security":
         return security(ROOT)
+    if args.command == "address":
+        return address(ROOT)
     names = secret_names(ROOT)
     if args.command == "secrets":
         generate(ROOT / "secrets", names)
