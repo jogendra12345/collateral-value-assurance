@@ -249,4 +249,5 @@ def test_plt_017_missing_password_file_is_not_ready(
     }
     assert engines.answers(engines.from_environment(settings)) is False
     # The error's type only: no address, path or secret name (NFR-9).
-    assert caplog.messages == ["database not ready: FileNotFoundError"]
+    assert caplog.messages == ["database_not_ready"]
+    assert [r.error_type for r in caplog.records] == ["FileNotFoundError"]

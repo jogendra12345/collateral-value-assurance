@@ -8,7 +8,7 @@ import json
 import re
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 import stack
 from hooked_repo import REPO_DIR
@@ -203,7 +203,7 @@ def test_plt_018_make_up_starts_a_healthy_stack(stack_up: Path) -> None:
     assert _in_api(stack_up, "/healthz") == (200, {"status": "ok"})
     assert _in_api(stack_up, "/readyz") == (200, {"status": "ready"})
     # Literal URL only (PLT-010): the start page through proxy (PLT-023).
-    start = httpx.get("http://127.0.0.1:8080/", timeout=30)
+    start = httpx2.get("http://127.0.0.1:8080/", timeout=30)
     assert start.status_code == 200
     assert "<h1>Collateral Value Assurance</h1>" in start.text
 

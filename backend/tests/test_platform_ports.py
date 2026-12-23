@@ -132,10 +132,15 @@ def test_plt_003_port_cannot_be_instantiated(module_name: str) -> None:
         _port(module_name)()
 
 
+# PLT-003: a port's methods come with the first change that uses it.
+PORT_MEMBERS = {"clock": ["now"], "audit_sink": ["record"]}
+
+
 @pytest.mark.parametrize("module_name", sorted(PORTS))
-def test_plt_003_port_has_no_public_members(module_name: str) -> None:
+def test_plt_003_port_has_exactly_its_public_members(module_name: str) -> None:
     port = _port(module_name)
-    assert [name for name in vars(port) if not name.startswith("_")] == []
+    members = [name for name in vars(port) if not name.startswith("_")]
+    assert members == PORT_MEMBERS.get(module_name, [])
     assert vars(port).get("__annotations__", {}) == {}
 
 

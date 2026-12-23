@@ -6,7 +6,9 @@ requires-python = "==3.12.*"
 dependencies = [
     "alembic==1.20.1",
     "fastapi==0.168.1",
+    "prometheus-client==0.27.0",
     "psycopg[binary]==3.3.10",
+    "pydantic==2.14.4",
     "sqlalchemy==2.0.59",
     "uvicorn==0.57.0",
 ]
@@ -18,7 +20,7 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "bandit==1.9.4",
-    "httpx==0.29.0",
+    "httpx2==2.18.1",
     "import-linter>=2.18",
     "mypy==2.5.0",
     "pip-audit==2.10.1",
@@ -41,6 +43,10 @@ select = ["E", "W", "F", "I", "B", "UP", "C90"]
 [tool.ruff.lint.mccabe]
 max-complexity = 10
 
+# FastAPI's `Depends(...)` default is safe; B008 still reports every other call.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends"]
+
 # PLT-006: strict type checking (ENG-1). `uv run mypy` checks exactly these packages
 # and the two security tools in tools/ (PLT-013).
 [tool.mypy]
@@ -49,6 +55,13 @@ strict = true
 mypy_path = "src,tools"
 packages = ["cva.domain", "cva.application", "cva.ports"]
 modules = ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release", "completion_gate"]
+plugins = ["pydantic.mypy"]
+
+# PLT-006: without these the plugin would type model arguments as Any.
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true
 
 [tool.importlinter]
 root_package = "cva"

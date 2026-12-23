@@ -54,6 +54,7 @@ def test_plt_005_ruff_configuration_matches_the_spec() -> None:
         "lint": {
             "select": ["E", "W", "F", "I", "B", "UP", "C90"],
             "mccabe": {"max-complexity": 10},
+            "flake8-bugbear": {"extend-immutable-calls": ["fastapi.Depends"]},
         },
     }
 
@@ -118,6 +119,35 @@ def backend_copy(tmp_path: Path) -> Path:
             ignore=shutil.ignore_patterns("__pycache__"),
         )
     return tmp_path
+
+
+DEPENDS_DEFAULT = (
+    '"""Probe."""\n\nfrom fastapi import Depends\n\n\n'
+    "def get_thing() -> int:\n    return 1\n\n\n"
+    "def route(thing: int = Depends(get_thing)) -> int:\n    return thing\n"
+)
+CALL_DEFAULT = (
+    '"""Probe."""\n\n\nclass Thing:\n    pass\n\n\n'
+    "def make() -> Thing:\n    return Thing()\n\n\n"
+    "def route(thing: Thing = make()) -> Thing:\n    return thing\n"
+)
+
+
+def test_plt_005_fastapi_depends_default_passes(backend_copy: Path) -> None:
+    (backend_copy / "src/cva/interfaces/probe.py").write_text(
+        DEPENDS_DEFAULT, encoding="utf-8"
+    )
+    result = _ruff(backend_copy, "check", *CODE_DIRS)
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_plt_005_other_call_in_a_default_is_caught(backend_copy: Path) -> None:
+    (backend_copy / "src/cva/interfaces/probe.py").write_text(
+        CALL_DEFAULT, encoding="utf-8"
+    )
+    result = _ruff(backend_copy, "check", *CODE_DIRS)
+    assert result.returncode != 0
+    assert "B008" in result.stdout
 
 
 @pytest.mark.parametrize(

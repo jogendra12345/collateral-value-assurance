@@ -40,6 +40,7 @@ def answers(engine: sa.Engine) -> bool:
         with engine.connect() as connection:
             connection.execute(sa.text("SELECT 1"))
     except (sa.exc.SQLAlchemyError, OSError) as error:
-        logger.warning("database not ready: %s", type(error).__name__)
+        # A fixed event; the error's type only (PLT-025).
+        logger.warning("database_not_ready", extra={"error_type": type(error).__name__})
         return False
     return True

@@ -4,6 +4,7 @@ The app runs in the test process (FastAPI's test client); secrets are files in a
 temporary folder.
 """
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -82,10 +83,11 @@ def test_plt_017_app_has_exactly_the_declared_routes(tmp_path: Path) -> None:
         for route in app.routes
         for method in getattr(route, "methods", set())
     }
-    assert routes == {("GET", "/healthz"), ("GET", "/readyz")}
+    assert routes == {("GET", "/healthz"), ("GET", "/readyz"), ("GET", "/metrics")}
     assert ROUTES == {
         ("GET", "/healthz"): "anyone, no data",
         ("GET", "/readyz"): "anyone, no data",
+        ("GET", "/metrics"): "internal network only",
     }
     assert (app.docs_url, app.redoc_url, app.openapi_url) == (None, None, None)
 
@@ -164,5 +166,8 @@ def test_plt_017_api_refuses_to_start_without_its_settings(
         check=False,
     )
     assert result.returncode == 1, result.stdout + result.stderr
-    assert missing in result.stdout
+    # One JSON line naming only the missing setting (PLT-025).
+    [line] = [json.loads(text) for text in result.stdout.splitlines() if text]
+    assert line["event"] == "startup_refused"
+    assert line["reason"] == f"{missing} must be set"
     assert "Uvicorn running" not in result.stdout + result.stderr
