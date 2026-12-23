@@ -76,6 +76,19 @@ updates:
     labels:
       - "no-spec-change"
       - "dependencies"
+  # DB-001: PostgreSQL stays on version 16 (ADR-0003).
+  - package-ecosystem: "docker"
+    directory: "/deploy/db"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "postgres"
+        versions: [">= 17"]
+    labels:
+      - "no-spec-change"
+      - "dependencies"
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

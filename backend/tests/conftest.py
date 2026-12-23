@@ -3,20 +3,21 @@
 from collections.abc import Iterator
 from pathlib import Path
 
+import database_server
 import hooked_repo as hooks
 import osv_release
 import pytest
 import security_gate
 import stack
 import trivy_release
-from container import SMOKE_PROJECT, copy_repository, docker, make
+from container import SMOKE_PROJECT, compose, copy_repository, docker, make
 
 # PLT-011: a test that uses one of these fixtures needs the network and must carry
 # the `network` marker, so it can be deselected offline (never in CI).
 NETWORK_FIXTURES = {"semgrep_rules", "osv_program", "trivy_program", "online"}
 # PLT-018: a test that uses one of these fixtures needs a running Docker engine and
 # must carry the `container` marker, so it can be deselected locally (never in CI).
-CONTAINER_FIXTURES = {"stack_up", "built_images"}
+CONTAINER_FIXTURES = {"stack_up", "built_images", "db_server", "migrated"}
 MARKER_FIXTURES = {"network": NETWORK_FIXTURES, "container": CONTAINER_FIXTURES}
 
 
@@ -112,4 +113,23 @@ def stack_up(
         yield copy
     finally:
         down = make("down", cwd=copy, project=SMOKE_PROJECT)
+        # `make down` keeps db_data (DB-001); the next run has other passwords.
+        volumes = compose(copy, "down", "--volumes")
         assert down.returncode == 0, down.stdout + down.stderr
+        assert volumes.returncode == 0, volumes.stdout + volumes.stderr
+
+
+@pytest.fixture(scope="session")
+def db_server(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> Iterator[database_server.Server]:
+    """An empty PostgreSQL from our own image, with its two roles (DB-012)."""
+    with database_server.start(tmp_path_factory.mktemp("db-secrets")) as server:
+        yield server
+
+
+@pytest.fixture(scope="session")
+def migrated(db_server: database_server.Server) -> database_server.Server:
+    """The same server after `alembic upgrade head` (DB-003)."""
+    db_server.alembic("upgrade", "head")
+    return db_server

@@ -16,14 +16,26 @@ TMPFS = {
     "web": ["/tmp", "/app/.next/cache"],
     "egress-proxy": ["/var/spool/squid", "/var/log/squid", "/run", "/tmp"],
     "proxy": ["/tmp"],
+    "db": ["/var/run/postgresql", "/tmp"],
+    "migrate": ["/tmp"],
 }
 LIMITS = {
     "api": (1.0, 512 * MIB, 256),
     "web": (1.0, 512 * MIB, 256),
     "egress-proxy": (0.5, 256 * MIB, 128),
     "proxy": (0.5, 256 * MIB, 128),
+    "db": (1.0, 1024 * MIB, 256),
+    "migrate": (0.5, 256 * MIB, 128),
 }
-USERS = {"api": "10001", "web": "65532", "egress-proxy": "13", "proxy": "33"}
+USERS = {
+    "api": "10001",
+    "web": "65532",
+    "egress-proxy": "13",
+    "proxy": "33",
+    "db": "999",
+    "migrate": "10001",
+}
+ONE_OFF = "migrate"  # runs once: no health check, it must exit with code 0
 
 
 def _bytes(size: str) -> int:
@@ -49,7 +61,7 @@ def test_plt_022_compose_hardens_every_service() -> None:
             service["pids_limit"],
         )
         assert limits == LIMITS[name], name
-        assert "healthcheck" in service, name
+        assert ("healthcheck" in service) is (name != ONE_OFF), name
         assert "user" not in service, name  # the image's own non-root user
 
 
@@ -58,8 +70,9 @@ INSPECT = (
     "{{json .HostConfig.CapAdd}}|{{json .HostConfig.SecurityOpt}}|"
     "{{json .HostConfig.Privileged}}|{{.HostConfig.NanoCpus}}|"
     "{{.HostConfig.Memory}}|{{json .HostConfig.PidsLimit}}|{{.Config.User}}|"
-    "{{.State.Health.Status}}"
 )
+HEALTH = "{{.State.Health.Status}}"
+EXIT = "{{.State.Status}} {{.State.ExitCode}}"
 
 
 @pytest.mark.container
@@ -68,9 +81,10 @@ def test_plt_022_running_containers_are_hardened(stack_up: Path) -> None:
 
     seen = {}
     for service in TMPFS:
-        ids = compose(stack_up, "ps", "--quiet", service).stdout.split()
+        ids = compose(stack_up, "ps", "--all", "--quiet", service).stdout.split()
         assert len(ids) == 1, service
-        result = docker(stack_up, "inspect", "--format", INSPECT, ids[0])
+        wanted = INSPECT + (EXIT if service == ONE_OFF else HEALTH)
+        result = docker(stack_up, "inspect", "--format", wanted, ids[0])
         assert result.returncode == 0, result.stderr
         seen[service] = result.stdout.strip().split("|")
     cpus = {n: str(int(c * 1e9)) for n, (c, _, _) in LIMITS.items()}
@@ -85,7 +99,7 @@ def test_plt_022_running_containers_are_hardened(stack_up: Path) -> None:
             str(LIMITS[name][1]),
             str(LIMITS[name][2]),
             USERS[name],
-            "healthy",
+            "exited 0" if name == ONE_OFF else "healthy",
         ]
         for name in TMPFS
     }

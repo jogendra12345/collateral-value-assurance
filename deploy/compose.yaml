@@ -19,11 +19,17 @@ services:
     environment:
       APP_ENV: ${APP_ENV:-dev}
       CVA_SECRETS_DIR: /run/secrets
-      CVA_REQUIRED_SECRETS: app_secret_key
+      CVA_REQUIRED_SECRETS: app_secret_key,db_runtime_password
+      CVA_DATABASE_URL: postgresql+psycopg://cva_runtime@db:5432/cva?connect_timeout=3
+      CVA_DATABASE_PASSWORD_SECRET: db_runtime_password
       HTTPS_PROXY: http://egress-proxy:3128
-      NO_PROXY: localhost,127.0.0.1,api,web,egress-proxy,proxy
+      NO_PROXY: localhost,127.0.0.1,api,web,egress-proxy,proxy,db,migrate
     secrets:
       - app_secret_key
+      - db_runtime_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     networks: [internal]
     <<: *hardened
     tmpfs: [/tmp]
@@ -103,6 +109,54 @@ services:
       retries: 12
       start_period: 10s
 
+  # DB-001: PostgreSQL 16. The image creates the two roles when db_data is empty.
+  db:
+    build:
+      context: ./db
+    image: cva/db:local
+    environment:
+      POSTGRES_DB: cva
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin_password
+    secrets:
+      - db_admin_password
+      - db_migration_password
+      - db_runtime_password
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    networks: [internal]
+    <<: *hardened
+    tmpfs: [/var/run/postgresql, /tmp]
+    cpus: 1.0
+    mem_limit: 1g
+    pids_limit: 256
+    healthcheck:
+      # Over TCP: while the image creates the roles it listens only on its socket.
+      test: ["CMD", "pg_isready", "--host=127.0.0.1", "--username=postgres", "--dbname=cva"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # DB-003: the migrations; runs once and exits. api starts only after it succeeds.
+  migrate:
+    image: cva/api:local
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      CVA_SECRETS_DIR: /run/secrets
+      CVA_DATABASE_URL: postgresql+psycopg://cva_migration@db:5432/cva?connect_timeout=3
+      CVA_DATABASE_PASSWORD_SECRET: db_migration_password
+    secrets:
+      - db_migration_password
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [internal]
+    <<: *hardened
+    tmpfs: [/tmp]
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 128
+
 networks:
   internal:
     internal: true
@@ -117,6 +171,15 @@ configs:
   egress_allow_list:
     file: ../config/defaults/egress-allow-list.txt
 
+volumes:
+  db_data: {}
+
 secrets:
   app_secret_key:
     file: ../secrets/app_secret_key
+  db_admin_password:
+    file: ../secrets/db_admin_password
+  db_migration_password:
+    file: ../secrets/db_migration_password
+  db_runtime_password:
+    file: ../secrets/db_runtime_password

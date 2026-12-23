@@ -15,12 +15,23 @@ from cva.application import environment
 from cva.application.environment import StartupRefused, check_startup
 from cva.interfaces.http import ROUTES
 from cva.interfaces.http.app import create_app
+from cva.interfaces.platform.wiring import database_probe
 
 SECRET = "app_secret_key"
 
 
-def _client(secrets_dir: Path) -> TestClient:
-    return TestClient(create_app(secrets_dir=secrets_dir, required=(SECRET,)))
+SETTINGS = {
+    "CVA_REQUIRED_SECRETS": SECRET,
+    "CVA_DATABASE_URL": "postgresql+psycopg://cva_runtime@127.0.0.1:1/cva",
+    "CVA_DATABASE_PASSWORD_SECRET": "db_runtime_password",
+}
+
+
+def _client(secrets_dir: Path, *, database: bool = True) -> TestClient:
+    app = create_app(
+        secrets_dir=secrets_dir, required=(SECRET,), database_ready=lambda: database
+    )
+    return TestClient(app)
 
 
 def test_plt_017_healthz_says_ok(tmp_path: Path) -> None:
@@ -48,8 +59,24 @@ def test_plt_017_readyz_is_not_ready_without_a_secret(
     assert SECRET not in response.text
 
 
+def test_plt_017_readyz_is_not_ready_without_the_database(tmp_path: Path) -> None:
+    (tmp_path / SECRET).write_text("value\n", encoding="utf-8")
+    response = _client(tmp_path, database=False).get("/readyz")
+    assert response.status_code == 503
+    assert response.json() == {"status": "not ready"}
+
+
+def test_plt_017_readiness_probe_is_wired_to_the_database(tmp_path: Path) -> None:
+    """The real probe: nothing listens on the port in SETTINGS."""
+    (tmp_path / "db_runtime_password").write_text("value\n", encoding="utf-8")
+    probe = database_probe(SETTINGS | {"CVA_SECRETS_DIR": str(tmp_path)})
+    assert probe() is False
+
+
 def test_plt_017_app_has_exactly_the_declared_routes(tmp_path: Path) -> None:
-    app = create_app(secrets_dir=tmp_path, required=(SECRET,))
+    app = create_app(
+        secrets_dir=tmp_path, required=(SECRET,), database_ready=lambda: True
+    )
     routes = {
         (method, route.path)
         for route in app.routes
@@ -97,9 +124,9 @@ def test_plt_017_api_refuses_to_start_in_an_unknown_environment(
 ) -> None:
     env = {
         **clean_env(),
+        **SETTINGS,
         "APP_ENV": "staging",
         "CVA_SECRETS_DIR": str(tmp_path),
-        "CVA_REQUIRED_SECRETS": SECRET,
     }
     result = subprocess.run(
         ["uv", "run", "--locked", "python", "-m", "cva.interfaces.http"],
@@ -115,16 +142,16 @@ def test_plt_017_api_refuses_to_start_in_an_unknown_environment(
     assert "Uvicorn running" not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("missing", ["CVA_SECRETS_DIR", "CVA_REQUIRED_SECRETS"])
-def test_plt_017_api_refuses_to_start_without_its_secrets_settings(
+@pytest.mark.parametrize("missing", ["CVA_SECRETS_DIR", *SETTINGS])
+def test_plt_017_api_refuses_to_start_without_its_settings(
     tmp_path: Path, missing: str
 ) -> None:
-    """D-23: the API needs both settings to know its secrets."""
+    """D-23, DB-002: the API needs them to know its secrets and its database."""
     env = {
         **clean_env(),
+        **SETTINGS,
         "APP_ENV": "dev",
         "CVA_SECRETS_DIR": str(tmp_path),
-        "CVA_REQUIRED_SECRETS": SECRET,
     }
     del env[missing]
     result = subprocess.run(

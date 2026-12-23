@@ -34,8 +34,13 @@ DEBIAN_BASE = (
     "debian:trixie-20261218-slim@sha256:"
     "faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"
 )
+POSTGRES_BASE = (
+    "postgres:16.16-trixie@sha256:"
+    "8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084"
+)
 # The containers' own listening ports (PLT-023): reached only inside the stack.
 API_PORT, WEB_PORT = 8000, 3000
+DATABASE_URL = "postgresql+psycopg://{role}@db:5432/cva?connect_timeout=3"
 API_PROBE = (
     "import sys, urllib.request; sys.exit(urllib.request.urlopen("
     f"'http://127.0.0.1:{API_PORT}/healthz', timeout=3).status != 200)"
@@ -53,12 +58,23 @@ PROXY_PROBE = (
     "&& head -c 12 <&3 | grep -qE '^HTTP/1\\.[01] [23][0-9][0-9]'"
 )
 PROXY_HEALTHCHECK = ["CMD", "bash", "-c", PROXY_PROBE]
-SERVICES = ["api", "egress-proxy", "proxy", "web"]
+# Over TCP: the image's first-start server listens only on its socket (DB-001).
+DB_HEALTHCHECK = [
+    "CMD",
+    "pg_isready",
+    "--host=127.0.0.1",
+    "--username=postgres",
+    "--dbname=cva",
+]
+SERVICES = ["api", "db", "egress-proxy", "migrate", "proxy", "web"]
+# `migrate` runs once and exits (DB-003).
+RUNNING = [name for name in SERVICES if name != "migrate"]
 FOLDERS = {
     "api": "backend",
     "web": "frontend",
     "egress-proxy": "deploy/egress-proxy",
     "proxy": "deploy/proxy",
+    "db": "deploy/db",
 }
 FROM = re.compile(r"^FROM\s+(\S+)(?:\s+AS\s+\S+)?\s*$", re.MULTILINE | re.IGNORECASE)
 
@@ -72,6 +88,7 @@ def test_plt_018_base_images_are_pinned_by_digest() -> None:
     assert sorted(set(_froms("frontend"))) == sorted({NODE_BASE, DISTROLESS})
     assert _froms("deploy/egress-proxy") == [DEBIAN_BASE]
     assert _froms("deploy/proxy") == [DEBIAN_BASE]
+    assert _froms("deploy/db") == [POSTGRES_BASE]
     for image in [i for folder in FOLDERS.values() for i in _froms(folder)]:
         assert re.fullmatch(r"[\w./-]+:[\w.-]+@sha256:[0-9a-f]{64}", image), image
 
@@ -82,7 +99,8 @@ def test_plt_018_images_run_as_non_root_users() -> None:
     assert backend.rstrip().splitlines()[-3:][0].startswith("USER 10001")
     assert "USER 65532" in frontend
     assert "uv sync --locked --no-dev" in backend
-    for folder, user in (("deploy/egress-proxy", "13"), ("deploy/proxy", "33")):
+    users = {"deploy/egress-proxy": "13", "deploy/proxy": "33", "deploy/db": "999"}
+    for folder, user in users.items():
         text = (REPO_DIR / folder / "Dockerfile").read_text("utf-8")
         assert re.findall(r"^USER (.+)$", text, re.MULTILINE) == [user], folder
 
@@ -95,17 +113,21 @@ def test_plt_018_compose_has_exactly_the_services_of_today() -> None:
     assert sorted(services) == SERVICES
     api, web = services["api"], services["web"]
     egress, proxy = services["egress-proxy"], services["proxy"]
+    images = {n: f"cva/{n}:local" for n in RUNNING}
     assert {n: s["image"] for n, s in services.items()} == {
-        n: f"cva/{n}:local" for n in SERVICES
+        **images,
+        "migrate": images["api"],
     }
     assert api["command"] == ["python", "-m", "cva.interfaces.http"]
     assert api["environment"] == {
         "APP_ENV": "${APP_ENV:-dev}",
         "CVA_SECRETS_DIR": "/run/secrets",
-        # The names from the secrets list, never values (D-23).
-        "CVA_REQUIRED_SECRETS": ",".join(stack.secret_names(REPO_DIR)),
+        # The names of the secrets api mounts, never values (D-23).
+        "CVA_REQUIRED_SECRETS": ",".join(s["source"] for s in api["secrets"]),
+        "CVA_DATABASE_URL": DATABASE_URL.format(role="cva_runtime"),
+        "CVA_DATABASE_PASSWORD_SECRET": "db_runtime_password",
         "HTTPS_PROXY": "http://egress-proxy:3128",
-        "NO_PROXY": "localhost,127.0.0.1,api,web,egress-proxy,proxy",
+        "NO_PROXY": "localhost,127.0.0.1,api,web,egress-proxy,proxy,db,migrate",
     }
     assert web["environment"] == {
         "NEXT_TELEMETRY_DISABLED": "1",
@@ -114,13 +136,12 @@ def test_plt_018_compose_has_exactly_the_services_of_today() -> None:
     }
     assert "environment" not in egress
     assert "environment" not in proxy
-    assert [s["source"] for s in api["secrets"]] == ["app_secret_key"]
-    assert [n for n, s in services.items() if "secrets" in s] == ["api"]
-    assert {n: s["healthcheck"]["test"] for n, s in services.items()} == {
+    assert {n: services[n]["healthcheck"]["test"] for n in RUNNING} == {
         "api": API_HEALTHCHECK,
         "web": WEB_HEALTHCHECK,
         "egress-proxy": EGRESS_HEALTHCHECK,
         "proxy": PROXY_HEALTHCHECK,
+        "db": DB_HEALTHCHECK,
     }
     assert proxy["depends_on"] == {
         "api": {"condition": "service_healthy", "required": True},
@@ -130,6 +151,36 @@ def test_plt_018_compose_has_exactly_the_services_of_today() -> None:
         build = services[name]["build"]
         assert Path(build["context"]).resolve() == (REPO_DIR / folder).resolve()
         assert build["dockerfile"] == "Dockerfile"
+
+
+def test_plt_018_database_and_migrations_start_before_api() -> None:
+    """DB-001, DB-002, DB-003: `db` healthy, then `migrate` succeeds, then `api`."""
+    config = _compose_config()
+    services = config["services"]
+    assert isinstance(services, dict)
+    api, db, migrate = services["api"], services["db"], services["migrate"]
+    assert db["environment"] == {
+        "POSTGRES_DB": "cva",
+        "POSTGRES_PASSWORD_FILE": "/run/secrets/db_admin_password",
+    }
+    assert [(v["type"], v["source"], v["target"]) for v in db["volumes"]] == [
+        ("volume", "db_data", "/var/lib/postgresql/data")
+    ]
+    volumes = config["volumes"]
+    assert isinstance(volumes, dict)
+    assert list(volumes) == ["db_data"]
+    assert migrate["command"] == ["alembic", "upgrade", "head"]
+    assert migrate["environment"] == {
+        "CVA_SECRETS_DIR": "/run/secrets",
+        "CVA_DATABASE_URL": DATABASE_URL.format(role="cva_migration"),
+        "CVA_DATABASE_PASSWORD_SECRET": "db_migration_password",
+    }
+    assert migrate["depends_on"] == {
+        "db": {"condition": "service_healthy", "required": True}
+    }
+    assert api["depends_on"] == {
+        "migrate": {"condition": "service_completed_successfully", "required": True}
+    }
 
 
 def _in_api(stack_up: Path, path: str) -> tuple[int, object]:
@@ -171,7 +222,7 @@ def test_plt_018_containers_run_as_non_root(stack_up: Path) -> None:
     from container import compose, docker
 
     users = {}
-    for service in SERVICES:
+    for service in RUNNING:
         ids = compose(stack_up, "ps", "--quiet", service).stdout.split()
         assert len(ids) == 1, service
         inspected = docker(
@@ -187,7 +238,41 @@ def test_plt_018_containers_run_as_non_root(stack_up: Path) -> None:
         "web": "65532 true",
         "egress-proxy": "13 true",
         "proxy": "33 true",
+        "db": "999 true",
     }
+
+
+CHAIN_HEAD_ID = (
+    "import os, sqlalchemy as sa; from cva.adapters.database import engine; "
+    "print(engine.from_environment(os.environ).connect()"
+    ".scalar(sa.text('SELECT id FROM audit_chain_head')))"
+)
+
+
+@pytest.mark.container
+def test_db_001_host_cannot_reach_the_database(stack_up: Path) -> None:
+    """Docker publishes no host port for `db` (SEC-29)."""
+    from container import compose, docker
+
+    [db] = compose(stack_up, "ps", "--quiet", "db").stdout.split()
+    ports = docker(stack_up, "port", db)
+    assert (ports.returncode, ports.stdout.strip()) == (0, "")
+
+
+@pytest.mark.container
+def test_db_001_make_down_keeps_the_data(stack_up: Path) -> None:
+    from container import SMOKE_PROJECT, compose, make
+
+    def chain_head() -> str:
+        found = compose(stack_up, "exec", "-T", "api", "python", "-c", CHAIN_HEAD_ID)
+        assert found.returncode == 0, found.stdout + found.stderr
+        return found.stdout.strip()
+
+    before = chain_head()
+    for target in ("down", "up"):
+        result = make(target, cwd=stack_up, project=SMOKE_PROJECT)
+        assert result.returncode == 0, result.stdout + result.stderr
+    assert chain_head() == before
 
 
 @pytest.mark.container

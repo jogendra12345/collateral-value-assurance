@@ -29,7 +29,8 @@ SECRETS_LIST = Path("config") / "defaults" / "secrets.yaml"
 SECRET_NAME = re.compile(r"[a-z0-9_]+")
 # A Compose service's environment may hold only these names, none of them secret.
 # CVA_REQUIRED_SECRETS holds secret names, never values (D-23); HTTPS_PROXY and
-# NO_PROXY send api's outbound calls through egress-proxy (PLT-021).
+# NO_PROXY send api's outbound calls through egress-proxy (PLT-021). The database
+# names hold an address, a secret's name and a secret file's path (DB-001, DB-002).
 ENVIRONMENT_ALLOW_LIST = frozenset(
     {
         "APP_ENV",
@@ -40,10 +41,20 @@ ENVIRONMENT_ALLOW_LIST = frozenset(
         "NEXT_TELEMETRY_DISABLED",
         "HOSTNAME",
         "PORT",
+        "CVA_DATABASE_URL",
+        "CVA_DATABASE_PASSWORD_SECRET",
+        "POSTGRES_DB",
+        "POSTGRES_PASSWORD_FILE",
     }
 )
 # Every image the Compose file builds (PLT-020).
-IMAGES = ("cva/api:local", "cva/web:local", "cva/egress-proxy:local", "cva/proxy:local")
+IMAGES = (
+    "cva/api:local",
+    "cva/web:local",
+    "cva/egress-proxy:local",
+    "cva/proxy:local",
+    "cva/db:local",
+)
 NOT_BUILT = {
     "ingest": "A1",
     "snapshot": "the snapshot/reset item of §8.4",
@@ -84,7 +95,8 @@ def generate(folder: Path, names: Sequence[str]) -> None:
         if path.exists():
             print(f"kept: {name}")
             continue
-        path.write_text(secrets.token_urlsafe(48) + "\n", encoding="ascii")
+        # "\n" also on Windows: a container would read "\r" as part of the secret.
+        path.write_text(secrets.token_urlsafe(48) + "\n", "ascii", newline="\n")
         path.chmod(0o644)
         print(f"created: {name}")
 

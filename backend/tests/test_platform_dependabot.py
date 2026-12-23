@@ -32,6 +32,9 @@ FRONTEND_IGNORE = [
     {"dependency-name": "node", "update-types": ["version-update:semver-major"]}
 ]
 
+# DB-001: PostgreSQL stays on version 16 (ADR-0003).
+DB_IGNORE = [{"dependency-name": "postgres", "versions": [">= 17"]}]
+
 
 def test_plt_012_dependabot_config_matches_the_spec() -> None:
     config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
@@ -45,6 +48,7 @@ def test_plt_012_dependabot_config_matches_the_spec() -> None:
             _update("docker", "/frontend", FRONTEND_IGNORE),
             _update("docker", "/deploy/egress-proxy"),
             _update("docker", "/deploy/proxy"),
+            _update("docker", "/deploy/db", DB_IGNORE),
             _update("github-actions", "/"),
         ],
     }
