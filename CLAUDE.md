@@ -7,6 +7,7 @@ Build [D] items only unless told otherwise; [P] items are design-only (SPEC §7)
 - What each module does now: specs/<module>/spec.md (written by /change from CVA-SPEC.md sections)
 - Why decisions were made: docs/architecture/adr/
 - How code must be written: docs/standards/coding-standards.md, docs/standards/stack.md and, for tables, docs/standards/database.md
+- UI inspiration (not requirements): the CVA design canvas, https://claude.ai/artifact/B3AhFFjBQXMM6kRyVSpV5i, page "Wireframes" (opens only for people in our Claude organization). Look at the matching screen before building or changing any UI. Use it for layout and visual style only: the numbers on it are illustrative, and CVA-SPEC.md wins wherever they differ. Each screen has version 1 (left) and version 2 (right); until one is approved, ask which to follow.
 - Change history: docs/changes/   Estimates: docs/plan/estimates.csv
 - If CVA-SPEC.md, a module spec (specs/<module>/spec.md) and code disagree: STOP and ask. Never resolve it yourself.
 
