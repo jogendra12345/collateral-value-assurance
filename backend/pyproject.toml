@@ -30,7 +30,7 @@ dev = [
     "pyyaml>=6.0.3",
     "ruff==0.17.8",
     "testcontainers==4.15.0",
-    "types-pyyaml>=6.0.12",
+    "types-pyyaml>=6.0.12.20261216",
 ]
 
 # PLT-005: lint, format and complexity (ENG-3). Format settings are ruff's defaults.
