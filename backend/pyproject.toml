@@ -9,7 +9,7 @@ dependencies = [
     "prometheus-client==0.27.0",
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
-    "sqlalchemy==2.0.59",
+    "sqlalchemy==2.1.10",
     "uvicorn==0.57.0",
 ]
 
