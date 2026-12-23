@@ -41,7 +41,7 @@ python_version = "3.12"
 strict = true
 mypy_path = "src,tools"
 packages = ["cva.domain", "cva.application", "cva.ports"]
-modules = ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release"]
+modules = ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release", "completion_gate"]
 
 [tool.importlinter]
 root_package = "cva"
@@ -89,7 +89,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source_pkgs = ["cva", "security_gate", "verified_binary", "stack", "osv_release", "trivy_release"]
+source_pkgs = ["cva", "security_gate", "verified_binary", "stack", "osv_release", "trivy_release", "completion_gate"]
 branch = true
 
 [tool.coverage.report]

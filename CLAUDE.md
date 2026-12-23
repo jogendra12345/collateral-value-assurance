@@ -6,7 +6,7 @@ Build [D] items only unless told otherwise; [P] items are design-only (SPEC §7)
 - Product requirements (authoritative): CVA-SPEC.md — read only the sections a task needs (see its §0 table). "SPEC §n" in this file and in commits means a section of CVA-SPEC.md. Requirement IDs: FR-, NFR-, SEC-, OPS-, TST-, ENG-, AC-.
 - What each module does now: specs/<module>/spec.md (written by /change from CVA-SPEC.md sections)
 - Why decisions were made: docs/architecture/adr/
-- How code must be written: docs/standards/coding-standards.md and docs/standards/stack.md
+- How code must be written: docs/standards/coding-standards.md, docs/standards/stack.md and, for tables, docs/standards/database.md
 - Change history: docs/changes/   Estimates: docs/plan/estimates.csv
 - If CVA-SPEC.md, a module spec (specs/<module>/spec.md) and code disagree: STOP and ask. Never resolve it yourself.
 
@@ -16,6 +16,7 @@ Build [D] items only unless told otherwise; [P] items are design-only (SPEC §7)
 - Never invent behaviour, external data formats, regulatory rules or numbers. [ASSUMPTION — VERIFY] items live only in config/ or docs/, never in code.
 - Write the failing test first (property-based for maths). Test names include the requirement ID.
 - Before saying "done", show the test command and its output.
+- When the code of a feature, bug fix or spike is complete, run the tester agent, then the code-reviewer agent (specs/workflow/spec.md). Hooks enforce this; never edit their records or work around them.
 - Never edit synthetic/answer_keys/*.yaml, test thresholds or gate settings to get green. If one seems wrong, explain and wait.
 - Never disable, skip or weaken a test, lint rule or security check.
 - Use only this repo's SDD setup (/change, /adr, specs/, docs/). Do not install or use OpenSpec, Spec Kit or other SDD frameworks.

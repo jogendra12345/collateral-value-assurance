@@ -1,10 +1,77 @@
 {
   "permissions": {
-    "deny": ["Read(./.env)", "Read(./.env.*)"],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)"
+    ],
     "ask": [
       "Bash(git push)",
       "Bash(git push *)",
       "Bash(gh pr merge *)"
+    ]
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--no-project",
+              "--python",
+              "3.12",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/backend/tools/completion_gate.py",
+              "stop"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "tester|code-reviewer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--no-project",
+              "--python",
+              "3.12",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/backend/tools/completion_gate.py",
+              "record"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--no-project",
+              "--python",
+              "3.12",
+              "python",
+              "${CLAUDE_PROJECT_DIR}/backend/tools/completion_gate.py",
+              "pre-tool"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
     ]
   }
 }

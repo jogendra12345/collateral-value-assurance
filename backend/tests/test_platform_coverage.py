@@ -41,6 +41,7 @@ COVERAGE_TABLE = {
             "stack",
             "osv_release",
             "trivy_release",
+            "completion_gate",
         ],
         "branch": True,
     },

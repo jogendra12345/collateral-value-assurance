@@ -81,6 +81,7 @@ All components are free to use (product-owner constraint). GPL/AGPL software is 
 - Migrations use the DDL role; the application uses a DML-only role. No superuser. [Important]
 - Migrations follow expand → migrate → contract and are tested from empty and from the previous release.
 - Queries are parameterised only.
+- Table design follows docs/standards/database.md (WF-005).
 
 **Jobs (ADR-0004):**
 - Payloads are JSON only and carry IDs only, never data or code. [Important]
