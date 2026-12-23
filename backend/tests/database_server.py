@@ -4,7 +4,7 @@ Testcontainers starts it with fresh random passwords in a temporary folder.
 """
 
 import os
-import time
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -17,6 +17,7 @@ from alembic.config import Config
 from container import docker
 from hooked_repo import BACKEND_DIR, REPO_DIR
 from testcontainers.core.container import DockerContainer
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from cva.adapters.database import engine as engines
 
@@ -28,6 +29,10 @@ SECRETS = {
     MIGRATION: "db_migration_password",
     RUNTIME: "db_runtime_password",
 }
+
+
+# While the image creates the roles, its server listens on no address.
+READY = re.compile(r"listening on IPv4 address.*ready to accept connections", re.S)
 
 
 @dataclass(frozen=True)
@@ -83,15 +88,6 @@ def config() -> Config:
     return Config(BACKEND_DIR / "alembic.ini")
 
 
-def wait_until_ready(server: Server, seconds: int = 60) -> None:
-    deadline = time.monotonic() + seconds
-    engine = server.engine(ADMIN)
-    while not engines.answers(engine):
-        assert time.monotonic() < deadline, "PostgreSQL did not start"
-        time.sleep(0.5)
-    engine.dispose()
-
-
 @contextmanager
 def start(secrets: Path) -> Iterator[Server]:
     stack.generate(secrets, list(SECRETS.values()))
@@ -102,11 +98,11 @@ def start(secrets: Path) -> Iterator[Server]:
     container.with_env("POSTGRES_PASSWORD_FILE", "/run/secrets/db_admin_password")
     for name in SECRETS.values():
         container.with_volume_mapping(str(secrets / name), f"/run/secrets/{name}")
+    container.waiting_for(LogMessageWaitStrategy(READY).with_startup_timeout(60))
     with container:
         server = Server(
             container.get_container_host_ip(),
             int(container.get_exposed_port(5432)),
             secrets,
         )
-        wait_until_ready(server)
         yield server

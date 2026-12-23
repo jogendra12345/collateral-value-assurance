@@ -17,12 +17,12 @@ def create(url: str, password_file: Path) -> sa.Engine:
     # Error texts never hold row values, such as quotes or borrower refs (SEC-27).
     engine = sa.create_engine(url, pool_pre_ping=True, hide_parameters=True)
 
-    @sa.event.listens_for(engine, "do_connect")
     def _add_password(
         _dialect: Any, _record: Any, _arguments: Any, parameters: dict[str, Any]
     ) -> None:
         parameters["password"] = password_file.read_text(encoding="utf-8").strip()
 
+    sa.event.listen(engine, "do_connect", _add_password)
     return engine
 
 

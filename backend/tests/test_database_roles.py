@@ -209,7 +209,9 @@ def test_db_003_migrations_insert_only_the_chain_head(migrated: Server) -> None:
         filled = [
             table
             for table in spec.OWN_COLUMNS
-            if connection.scalar(sa.text(f'SELECT count(*) FROM "{table}"'))
+            if connection.scalar(
+                sa.select(sa.func.count()).select_from(sa.table(table))
+            )
         ]
     assert filled == ["audit_chain_head"]
 
