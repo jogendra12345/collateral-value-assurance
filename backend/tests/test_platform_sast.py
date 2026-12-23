@@ -411,7 +411,7 @@ def test_plt_014_rule_path_pattern_of_unknown_shape_fails(tmp_path: Path) -> Non
 def test_plt_014_pinned_rules_path_patterns_have_at_most_one_star(
     semgrep_rules: Path,
 ) -> None:
-    """Guards the wcmatch exception (PLT-013): its slow case needs several `*`."""
+    """Guards the wcmatch exceptions (PLT-013): their slow cases need several `*`."""
     patterns = [
         pattern
         for folder in RULE_FOLDERS

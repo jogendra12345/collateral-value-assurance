@@ -2,7 +2,7 @@
 # fields; `expires` is at most `exception_max_days_ahead` days ahead
 # (config/defaults/security-gate.yaml). An expired entry fails every scan job.
 # The pip-audit and osv-scanner entries are for .github/semgrep/uv.lock (Semgrep's own
-# dependencies, a CI tool); reviewed 22 Dec 2026, see CHG-JG-020.
+# dependencies, a CI tool); reviewed 22 and 23 Dec 2026, see CHG-JG-020 and CHG-US-002.
 exceptions:
   - scanner: semgrep
     id: dangerous-subprocess-use-audit
@@ -81,4 +81,16 @@ exceptions:
     scope: wcmatch
     owner: JG
     reason: "Slowdown only, for a pattern with several `*`; the rules at commit 42b26ef have path patterns with at most one `*` (worst case ~1.5 ms), guarded by test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by the 30-minute job timeout. The fix, wcmatch 11.2, is outside Semgrep's ~=8.3."
+    expires: 2027-01-21
+  - scanner: pip-audit
+    id: CVE-2026-141598
+    scope: wcmatch
+    owner: US
+    reason: "Slowdown only, for a pattern with three or more `**`; Semgrep adds at most two to the rules' path patterns, which have at most one `*` at commit 42b26ef (worst case ~2 ms), guarded by test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by the 30-minute job timeout. The fix, wcmatch 13.0, is outside Semgrep's ~=8.3."
+    expires: 2027-01-21
+  - scanner: osv-scanner
+    id: GHSA-5fhc-4v76-7q52
+    scope: wcmatch
+    owner: US
+    reason: "Slowdown only, for a pattern with three or more `**`; Semgrep adds at most two to the rules' path patterns, which have at most one `*` at commit 42b26ef (worst case ~2 ms), guarded by test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by the 30-minute job timeout. The fix, wcmatch 13.0, is outside Semgrep's ~=8.3."
     expires: 2027-01-21
