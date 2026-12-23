@@ -13,6 +13,7 @@ ADR (if any): ADR-<NNNN>
 - [ ] Every new requirement ID has a passing test with that ID in its name
 - [ ] Local hooks installed (`uv run --directory backend pre-commit install`, after `npm ci --prefix frontend`) and passing
 - [ ] All required checks pass
+- [ ] `tester` and `code-reviewer` agents run on the final code; open findings listed below
 - [ ] Every /code-review and /security-review finding fixed or answered
 - [ ] Human review done, and recorded in the change record (if required by /explain-diff) (ENG-12)
 - [ ] Independent review in a fresh Claude Code session against REVIEW.md, no open Important findings (REVIEW.md's "Important" is TST-21's "high")
