@@ -1,6 +1,9 @@
 """Shared fixtures for the backend tests."""
 
+import io
+import logging
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import database_server
@@ -133,3 +136,24 @@ def migrated(db_server: database_server.Server) -> database_server.Server:
     """The same server after `alembic upgrade head` (DB-003)."""
     db_server.alembic("upgrade", "head")
     return db_server
+
+
+LOG_TIME = datetime(2026, 12, 23, 9, 30, tzinfo=UTC)
+
+
+@pytest.fixture
+def log_lines() -> Iterator[io.StringIO]:
+    """PLT-025's JSON logs written to a buffer at a fixed time; logging restored."""
+    from cva.adapters.clock import FixedClock
+    from cva.interfaces.platform import logs
+
+    loggers = [logging.getLogger(name) for name in ("", "cva", "uvicorn")]
+    saved = [(logger.handlers[:], logger.level) for logger in loggers]
+    stream = io.StringIO()
+    logs.configure(FixedClock(LOG_TIME), stream=stream)
+    try:
+        yield stream
+    finally:
+        for logger, (handlers, level) in zip(loggers, saved, strict=True):
+            logger.handlers[:] = handlers
+            logger.setLevel(level)

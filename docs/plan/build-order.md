@@ -2,9 +2,9 @@
 
 The order in which this version (CVA-SPEC v1.0, Demo 1) is built. **This is a plan, not a requirement:** what to build is defined in CVA-SPEC.md (§21 lists the phases and slices). This file can be updated at any time without `/change`.
 
-Every item goes through: `/estimate` → `/change` → build and tests → `/record-actual` (when the piece's tests pass) → review → merge. Before F2, `/record-actual` ran after the merge.
+Every item goes through: `/change` → build and tests → tester and code-reviewer agents → review → merge. `/estimate` and `/record-actual` are paused (below).
 
-**Estimates paused** from F1f-1g-2 to the end of F1 (decided 21 Dec 2026); `/estimate` and `/record-actual` resume at F2. Change records in this period write `Estimate: paused (F1)`.
+**Estimates paused** from F1f-1g-2 to the end of F1 (decided 21 Dec 2026; change records write `Estimate: paused (F1)`), and again from F2 on (decided 23 Dec 2026; CLAUDE.md: estimation off on this branch; change records write `Estimate: off (branch)`).
 
 **Rest of F1 in 5 pull requests** (decided 21 Dec 2026): PR 1: F1f-1f + F1f-2; PR 2: F1f-1c + F1f-1d + F1f-1e; PR 3: F1d; PR 4: F1e-4c + F1e-1 + F1e-3; PR 5: F1e-2 + F1e-4a + F1e-4b. Each pull request has one change record and is still built in the order below.
 
@@ -20,12 +20,13 @@ Decided 23 Dec 2026.
 1. F2
 2. G0, together with Dev 2
 3. F3
-4. F4
-5. F6
-6. F5
-7. G1
-8. G2
-9. A1 to A10
+4. F4a
+5. F4b
+6. F6
+7. F5
+8. G1
+9. G2
+10. A1 to A10
 
 **Track Dev 2 (Developer 2), in order:**
 1. G3
@@ -45,30 +46,31 @@ Decided 23 Dec 2026.
 **Together, last:** Step 12.
 
 **Shared pieces:**
-- F2c-2 (Redis) is its own small pull request, built by whoever needs it first: JG for F2e-4, or Dev 2 for F7.
-- G0 is done after F2, or earlier if Dev 2 finishes G3, G4 and F7 first. G0 must be merged before the `finding` or `valuation` table is created, and before G5 or any B slice.
-- Report tables: JG creates `report`, `comparable` and `finding` in one small pull request, right after Dev 2 merges the `valuation` table in G5. Their shape is agreed in G0.
+- F2c-2 (Redis) is in F2 PR 3. If Dev 2 needs it for F7 before then, Dev 2 builds it as its own small pull request.
+- G0 is done after F2, or earlier if Dev 2 finishes G3, G4 and F7 first. G0 must be merged before G5 or any B slice. `finding` and `valuation` already exist (CHG-US-003); G0 may still change them, through a new migration.
 
 **Waits:**
 
 | Item | Waits for |
 |---|---|
-| F7 | F2 PR 3 (`db`, roles, Alembic) and F2c-2 (Redis) |
-| G5 | F2 PR 3, F6 and F7 |
+| F7 | F2c-2 (Redis) |
+| G5 | F6 and F7; built against the `AuditSink` port after F2 PR 1, finished only after F4a |
 | F2e-4 | F2c-2 (Redis) |
+| A1 | F7 |
+| F4b | F7 |
 | G1 | G3 |
 | A4 | G5 |
-| Report tables (`report`, `comparable`, `finding`) | G0 and G5's `valuation` table |
-| B2 findings | the report tables piece |
-| B3 | the report tables piece |
+| B items on real extraction output | A3 to A5 |
 | B5, B9 | the F2h frontend base |
+
+G5 is finished only after F4a because every state change has an audit entry in the same transaction (SEC-22, ADR-0014), and ingestion changes state. F4a has no wait on F7.
 
 ---
 
 ## Shared database
 
 - Each developer runs their own local PostgreSQL. The structure is shared only through Alembic migrations in git; the data comes from seed 7319 through ingestion.
-- **JG owns:** `user`, `session`, `audit_log`, `audit_anchor`, `report`, `report_page`, `extracted_field`, `comparable`, `finding`, `llm_call`.
+- **JG owns:** `user`, `session`, `audit_log`, `audit_anchor`, `audit_chain_head`, `report`, `report_page`, `extracted_field`, `comparable`, `finding`, `llm_call`.
 - **Dev 2 owns:** `municipality`, `district`, `valuer_firm`, `valuer`, `borrower_group`, `property`, `loan`, `valuation`, `data_source`, `ingestion_run`, `market_transaction`, `market_rejected_row`, `district_index`, `job`, `config_version`.
 - `finding` and `valuation` are written by both; their shape is agreed in G0.
 - CHG-US-003 (23 Dec 2026): Dev 2 creates all 27 tables in one change, while JG is not available, including JG's tables, `audit_chain_head` and the new `valuer_scorecard` (Dev 2 owns it). It replaces, for creating the tables only, the order above (G0, G5, the report tables piece) and the table parts of later items. Ownership does not change: JG reviews their tables and the shape of `finding` and `valuation` before the merge, and G0 still agrees that shape; a correction is a new migration.
@@ -114,48 +116,45 @@ Rule: data first, then the engine, then the screens. Never build something befor
   - [x] F1e-4b No internal services on host ports outside dev (SEC-29), with a test
   - [x] With PR 5's `/change`, point the remaining ADR-0007 references to ADR-0018 (superseded by ADR-0018): the `ci.yml` comment "(ADR-0007 repository layout)" together with `test_plt_009`, which checks it; `specs/platform/spec.md` (Related ADRs, PLT-001, PLT-009, PLT-016, PLT-018, PLT-019); the `deploy/compose.yaml` header comment Done in CHG-JG-023.
   - [x] Try a slimmer Python base image for the backend (fewer unfixed findings than `python:3.12-slim`; CHG-JG-022, PLT-020), with PR 5 Tried, not kept (CHG-JG-023).
-- [ ] **F2** Login screen S1 and sessions (§17.2, ADR-0013), split for `/estimate` (product owner, 23 Dec 2026). Login events go through the `AuditSink` port to the JSON logs, with no passwords or tokens; F4 connects the audit chain. Each piece's last task is its test.
-  - `/estimate` runs just before each piece; `/record-actual` runs when that piece's tests pass, not after the merge.
+  - Exit: CI green on the skeleton; the stack starts with one command.
+- [ ] **F2** Login screen S1 and sessions (§17.2, ADR-0013), split into pieces (product owner, 23 Dec 2026). Login events go through the `AuditSink` port to the JSON logs, with no passwords or tokens; F4 connects the audit chain. Each piece's last task is its test.
+  - Estimates paused (23 Dec 2026). F2 in 4 pull requests: PR 1 F2a + F2b; PR 2 F2d + F2e-1 + F2e-2; PR 3 F2c-2 + F2f + F2e-3 + F2e-4 + F2e-5 + F2g; PR 4 F2h + F2i.
+  - Done by Dev 2 in CHG-US-003 (PR #34); F2d-1 checked against §9 (`user.username` unique, `session` with `csrf_token_hash`):
+    - [x] F2c-1 `db` (PostgreSQL) in Compose: digest-pinned, internal network only, PLT-022 hardening, password as a secret file; test: the PLT-021/022 tests and the health check cover `db`
+    - [x] F2c-3b Separate migration and runtime roles: runtime role DML only (§8.4, SEC-82, ADR-0003); test: runtime role refused CREATE/DROP/ALTER, allowed SELECT/INSERT/UPDATE/DELETE
+    - [x] F2c-3a SQLAlchemy and Alembic: engine adapter, empty first migration run by the migration role in a one-off step; test: upgrade and downgrade on the real `db`, and exactly one Alembic head
+    - [x] F2d-1 `user` and `session` tables (§9) with a unique username (spec change shown first); test: columns and constraints match §9
   - PR 1:
     - [ ] F2a-1 Follow-ups: ruff `extend-immutable-calls` for `fastapi.Depends` (PLT-005); Pydantic mypy plugin (PLT-006); test: a `Depends` default is not flagged and a Pydantic model type error is caught. With it: tick F1 Scaffold, F1e-2, F1e-4a, F1e-4b; CHG-JG-023 "#30 (merged)"
     - [ ] F2a-2 Replace `httpx` with `httpx2` in the backend dev dependencies, hash-locked: Starlette warns that its test client wants `httpx2` (follow-up after F1; CHG-JG-022, PLT-017); test: the warning is gone and the suite passes
-  - PR 2:
     - [ ] F2b-1 `Clock` port in UTC with a system adapter and a fixed test adapter (SEC-46); test: always timezone-aware UTC, naive times refused
     - [ ] F2b-2a Structured JSON logs with `request_id`, never tokens or secrets (NFR-9, SEC-27); test: one JSON line per event with `request_id`, a planted token is not logged
     - [ ] F2b-2b `AuditSink` adapter writing security events to the JSON logs, no passwords or tokens (SEC-27); test: an event is written, a password or token field is not
     - [ ] F2b-3a RFC 9457 error mapper, no stack traces or internals in responses (§15, SEC-54); test: an unhandled error returns problem+json without a trace
     - [ ] F2b-3b Strict request validation (SEC-50); test: unknown or wrongly typed fields refused
     - [ ] F2b-4 `/metrics` on `api`, internal network only (NFR-9); test: reachable inside the stack, not through `proxy`
-  - PR 3:
-    - [ ] F2c-1 `db` (PostgreSQL) in Compose: digest-pinned, internal network only, PLT-022 hardening, password as a secret file; test: the PLT-021/022 tests and the health check cover `db`
-    - [ ] F2c-3b Separate migration and runtime roles: runtime role DML only (§8.4, SEC-82, ADR-0003); test: runtime role refused CREATE/DROP/ALTER, allowed SELECT/INSERT/UPDATE/DELETE
-    - [ ] F2c-3a SQLAlchemy and Alembic: engine adapter, empty first migration run by the migration role in a one-off step; test: upgrade and downgrade on the real `db`, and exactly one Alembic head
-  - PR 4:
-    - [ ] F2d-1 `user` and `session` tables (§9) with a unique username (spec change shown first); test: columns and constraints match §9
+  - PR 2:
     - [ ] F2d-2a argon2id hashing with `argon2-cffi`, parameters from config, rehash check (SEC-11); test: hash and verify, wrong password fails, a parameter change triggers a rehash
     - [ ] F2d-2b Password policy: minimum length 12 and a bundled offline breached-password list (SEC-11); test: short or listed passwords refused
     - [ ] F2e-1a `IdentityProvider`: `local` adapter and an `oidc` stub that fails with "not implemented" (SEC-10); test
-  - PR 5:
     - [ ] F2e-1b Login use case: `failed_logins`, lockout after 5 failures, `last_login_at`, login events through `AuditSink` (SEC-13); test: property-based with the fixed Clock
     - [ ] F2e-1c Progressive delay after failed logins, from config (SEC-13); test: the delay grows with failures and resets after a success
     - [ ] F2e-2a Server-side sessions: 256-bit token stored hashed, 15-min idle and 8-h absolute limits from config (SEC-14); test: each limit before, at and after its boundary
     - [ ] F2e-2b Token rotation at login and at a configured interval (SEC-14); test: the old token is refused after rotation
     - [ ] F2e-2c Server-side revocation on logout and on lockout (SEC-14); test: revoked sessions refused
-  - PR 6:
+  - PR 3:
+    - [ ] F2c-2 `queue` (Redis) in Compose with the same rules as `db`, password as a secret file; test: the PLT-021/022 tests and the health check cover `queue`
     - [ ] F2f-1 mkcert pinned by checksum (7-day rule); `make certs` writes the certificate as Compose secret files (SEC-26); test: checksum checked, nothing written to the repository
     - [ ] F2f-2 TLS 1.2+ and HSTS at `proxy`; the https address in README, `make up` and PLT-023 (SEC-26); test: real handshake, TLS 1.1 refused, HSTS present
     - [ ] F2e-3a Login, logout and `GET /auth/me` routes; cookie `HttpOnly`, `Secure`, `SameSite=Strict` (SEC-14; `/auth/me` spec change shown first); test
     - [ ] F2e-3b CSRF protection on state-changing requests (SEC-15); test: a missing or wrong token is refused
     - [ ] F2e-3c Origin check on state-changing requests (ADR-0013, SEC-53); test: a foreign or missing Origin is refused
-    - [ ] F2e-5 Demo seed users only when `APP_ENV=demo`, passwords generated at seed time and printed once, never committed (§4, SEC-88); test: no users outside demo, passwords not in the repository or logs
-  - Own small pull request, built by whoever needs it first (JG for F2e-4, Dev 2 for F7):
-    - [ ] F2c-2 `queue` (Redis) in Compose with the same rules as `db`, password as a secret file; test: the PLT-021/022 tests and the health check cover `queue`
-  - PR 7:
     - [ ] F2e-4 Rate limits per IP and per account with Redis counters (SEC-13); test: over the limit refused
+    - [ ] F2e-5 Demo seed users only when `APP_ENV=demo`, passwords generated at seed time and printed once, never committed (§4, SEC-88); test: no users outside demo, passwords not in the repository or logs
     - [ ] F2g-1a Static security headers at `proxy`: `frame-ancestors 'none'`, `Referrer-Policy` and the rest of SEC-52; test
     - [ ] F2g-1b Nonce-based CSP from Next.js middleware (SEC-52); test: the nonce changes per request, an inline script without it is blocked
     - [ ] F2g-2 Global and per-route rate limits and request size limits at `proxy` (SEC-55); test: over the limits gives 429 or 413
-  - PR 8:
+  - PR 4:
     - [ ] F2h-1a Login screen S1: form, its states, §2.1 copy; test (Vitest)
     - [ ] F2h-2 Frontend coverage gate: Vitest coverage at least 70% on logic components, threshold enforced in CI (TST-2; deferred from F1d by CHG-JG-021 because the start page has no logic component); test: below fails, at or above passes
     - [ ] F2h-1b Session handling in the frontend: redirect to S1 without a session, logout; test
@@ -164,12 +163,13 @@ Rule: data first, then the engine, then the screens. Never build something befor
     - [ ] F2i-3 OIDC and MFA design documents (SEC-10, SEC-12, [P]); test: the `oidc` stub's message points to an existing design document
   - [ ] When ADR-0018 is next superseded, record the D-24 Docker Desktop gap in it (product owner, 22 Dec 2026; CHG-JG-023)
 - [ ] **F3** Authorisation and the §4.1 permissions, with the matrix test (SEC-16 to SEC-19)
-- [ ] **F4** Audit chain and anchoring (§17.5, ADR-0014)
+- [ ] **F4** Audit chain and anchoring (§17.5, ADR-0014), in two parts:
+  - [ ] F4a Audit chain: `audit_log` hash chain and the `AuditSink` adapter for it (SEC-20 to SEC-22); no wait on F7
+  - [ ] F4b Anchoring: hourly and on-demand anchors and their export (SEC-23); waits for F7 (scheduler, object storage)
 - [ ] **F5** Audit log screen S10 (SEC-24)
 - [ ] **F6** Application-level encryption via `KeyProvider` (SEC-25, ADR-0015). Must be done before A1 stores the first upload
-- [ ] **F7** Celery worker and scheduler with the `job` table (ADR-0004); SeaweedFS object storage (ADR-0005). Split with `/estimate` before it starts
+- [ ] **F7** Celery worker and scheduler with the `job` table (ADR-0004); SeaweedFS object storage (ADR-0005). Split into pieces before it starts
 
-Exit: CI green on the skeleton; the stack starts with one command.
 
 ### Step 2 — Shared contracts (SPEC §21 phase 3)
 

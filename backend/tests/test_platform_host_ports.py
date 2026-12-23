@@ -5,7 +5,7 @@ import socket
 import subprocess
 from pathlib import Path
 
-import httpx
+import httpx2
 import pytest
 import yaml
 from hooked_repo import REPO_DIR, clean_env
@@ -166,11 +166,13 @@ def _answers(port: int) -> bool:
 @pytest.mark.container
 def test_plt_023_only_the_proxy_answers_on_the_host(stack_up: Path) -> None:
     # Literal URLs only (PLT-010).
-    start = httpx.get("http://127.0.0.1:8080/", timeout=30)
+    start = httpx2.get("http://127.0.0.1:8080/", timeout=30)
     assert start.status_code == 200
     assert "<h1>Collateral Value Assurance</h1>" in start.text
-    api = httpx.get("http://127.0.0.1:8080/api/v1/", timeout=30)
-    # FastAPI's JSON 404 shows the request reached api, not web.
-    assert (api.status_code, api.json()) == (404, {"detail": "Not Found"})
+    api = httpx2.get("http://127.0.0.1:8080/api/v1/", timeout=30)
+    # api's RFC 9457 404 (PLT-027) shows the request reached api, not web.
+    assert api.status_code == 404
+    assert api.headers["content-type"] == "application/problem+json"
+    assert api.json()["status"] == 404
     assert "server" not in api.headers or "nginx/" not in api.headers["server"]
     assert (_answers(3000), _answers(8000)) == (False, False)

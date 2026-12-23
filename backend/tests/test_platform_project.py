@@ -41,7 +41,9 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     assert pyproject["project"]["dependencies"] == [
         "alembic==1.20.1",
         "fastapi==0.168.1",
+        "prometheus-client==0.27.0",
         "psycopg[binary]==3.3.10",
+        "pydantic==2.14.4",
         "sqlalchemy==2.0.59",
         "uvicorn==0.57.0",
     ]
@@ -50,7 +52,7 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
         requirement.split(">")[0].split("=")[0] for requirement in dev_dependencies
     ] == [
         "bandit",
-        "httpx",
+        "httpx2",
         "import-linter",
         "mypy",
         "pip-audit",

@@ -7,4 +7,5 @@ routes are exactly this table. The full authorization matrix test comes with F3.
 ROUTES = {
     ("GET", "/healthz"): "anyone, no data",
     ("GET", "/readyz"): "anyone, no data",
+    ("GET", "/metrics"): "internal network only",
 }

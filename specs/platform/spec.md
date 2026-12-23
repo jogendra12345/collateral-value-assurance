@@ -1,12 +1,12 @@
 # Platform: backend project and layers
-Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, ENG-12, ENG-15, SEC-28, SEC-29, SEC-56, SEC-57, SEC-60, SEC-61, SEC-62, SEC-63, SEC-64, SEC-88, NFR-8, NFR-10, OPS-1, TST-1, TST-16, §8.3, §22; PLT-001 to PLT-023
-Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0018 (deployment and repository layout, Docker runtime; supersedes ADR-0007), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling)
+Source: CVA-SPEC.md §8.1, §8.2, §19, ENG-1, ENG-3, ENG-4, ENG-7, ENG-9, ENG-11, ENG-12, ENG-15, SEC-28, SEC-29, SEC-56, SEC-57, SEC-60, SEC-61, SEC-62, SEC-63, SEC-64, SEC-88, SEC-22, SEC-27, SEC-46, SEC-50, SEC-54, NFR-8, NFR-9, NFR-10, OPS-1, TST-1, TST-16, §8.3, §15, §22; PLT-001 to PLT-029
+Related ADRs: ADR-0001 (architecture style), ADR-0002 (backend language and framework), ADR-0018 (deployment and repository layout, Docker runtime; supersedes ADR-0007), ADR-0004 (job queue and scheduler), ADR-0005 (object storage), ADR-0009 (LLM abstraction and replay), ADR-0013 (authentication and sessions), ADR-0014 (audit chain and anchoring), ADR-0015 (encryption and keys), ADR-0016 (antivirus scanner), ADR-0017 (test and security tooling), ADR-0019 (logs and metrics)
 
 ## PLT-001 Backend project
 The backend SHALL be one Python project in `backend/`, defined by `backend/pyproject.toml`, pinned to Python 3.12, with its dependencies locked in a committed `backend/uv.lock` (ADR-0002, ADR-0018, stack.md).
 - `requires-python` allows Python 3.12 only, and `backend/.python-version` names 3.12.
 - The package is `cva`, in `backend/src/cva/`; tests live in `backend/tests/`; CI tools that are not part of `cva` (the security gate and the verified-binary runner, PLT-013) live in `backend/tools/`.
-- The runtime dependencies are FastAPI and uvicorn (PLT-017), and SQLAlchemy, Alembic and psycopg (DB-003). The development dependencies are pytest, pytest-cov, import-linter, ruff, mypy, pre-commit, bandit, pip-audit, pyyaml (the gate reads YAML), types-pyyaml (its type stubs for mypy), httpx (FastAPI's test client, PLT-017) and testcontainers (DB-012) (stack.md, ADR-0001, ADR-0002, ADR-0017).
+- The runtime dependencies are FastAPI and uvicorn (PLT-017), Pydantic (PLT-028), prometheus-client (PLT-029, ADR-0019), and SQLAlchemy, Alembic and psycopg (DB-003). The development dependencies are pytest, pytest-cov, import-linter, ruff, mypy, pre-commit, bandit, pip-audit, pyyaml (the gate reads YAML), types-pyyaml (its type stubs for mypy), httpx2 (FastAPI's test client, PLT-017) and testcontainers (DB-012) (stack.md, ADR-0001, ADR-0002, ADR-0017).
 ### Scenario: normal case
 - GIVEN a clean checkout and `uv` installed
 - WHEN a developer runs `uv sync --locked` and then `uv run pytest` in `backend/`
@@ -34,13 +34,13 @@ The `cva.ports` package SHALL hold one interface for each port named in CVA-SPEC
 - One file per port in `backend/src/cva/ports/`, named after the port in snake case (for example `market_data_source.py`, `llm_provider.py`, `av_scanner.py`). `cva/ports/` holds only `README.md`, `__init__.py` and the 11 port files; any other file or folder is not allowed (`__pycache__` aside). `ports/__init__.py` holds only a docstring.
 - Each port is a `typing.Protocol` class with a docstring. Reason: adapters satisfy a port by shape, so `simulated_*` and `prod_*` adapters need not inherit from it, and mypy `--strict` (F1b) checks them against it; a Protocol also cannot be instantiated. Decided in CHG-JG-007.
 - Port files import only the Python standard library and `cva.domain` (D-21, PLT-004). The outside-library part is checked by the PLT-004 import check; the `cva` part by the PLT-004 import-linter contracts.
-- No methods or attributes yet. Each port gets its methods in the first change that uses it. SEC-46 (UTC timestamps through `Clock`) comes with F2.
+- A port has no methods or attributes until the first change that uses it gives it its methods. `Clock` (PLT-024) and `AuditSink` (PLT-026) have theirs; the other nine have none yet.
 ### Scenario: normal case
 - WHEN the tests import each of the 11 port modules
 - THEN each module defines its port as a class that subclasses `typing.Protocol` directly and has a docstring
 ### Scenario: no implementation
 - WHEN a test tries to instantiate a port, or lists its public members
-- THEN instantiation raises `TypeError`, and the port has no public members
+- THEN instantiation raises `TypeError`, and the port's public members are exactly those its requirement names: `now` for `Clock`, `record` for `AuditSink`, none for the other nine
 ### Scenario: wrong set of ports or imports
 - GIVEN a port is missing or misnamed, an extra file or folder is added to `cva/ports/`, `ports/__init__.py` holds more than a docstring, or a port file imports an outside library that is not in the standard library
 - WHEN the tests run
@@ -58,7 +58,7 @@ Each backend layer SHALL import only what D-21 allows (docs/spec-questions.md; �
 | `interfaces` | `cva.application`, `cva.ports`, `cva.domain`; `cva.adapters` only from `cva.interfaces.platform.wiring` | libraries in `stack.md` |
 
 - A layer may always import its own modules.
-- `cva.interfaces.platform.wiring` is the only module that may import `cva.adapters`. It builds the simulated or production adapters from configuration at startup and passes them to the use cases (DP6). In this change it holds only a docstring.
+- `cva.interfaces.platform.wiring` is the only module that may import `cva.adapters`. It builds the simulated or production adapters from configuration at startup and passes them to the use cases (DP6).
 - FastAPI and SQLAlchemy appear only in `adapters` and `interfaces` (`stack.md`).
 - Rules between feature modules are added when the modules exist (ADR-0001, §12.10).
 - **Checked by:** the rules between `cva` layers by import-linter contracts in `backend/pyproject.toml` (F1a-2a). The outside-library rules by one AST import check in `backend/tests/` (F1a-2b): it reads every `import` and `from … import` statement in each layer's `.py` files and compares the top-level name with `sys.stdlib_module_names` and the libraries the table allows for that layer; imports of `cva` itself and relative imports are left to the contracts. In `adapters` and `interfaces` the check allows any library; that it is one of the `stack.md` libraries is enforced when the dependency is added (coding-standards §7), not by this check. The adapter-only libraries in `stack.md` are already excluded from `domain`, `ports` and `application` by their allow-lists. Reason: import-linter cannot express "standard library only", and FastAPI, SQLAlchemy and Pydantic are not installed yet. The check reads import statements only, not imports made at run time (for example `importlib.import_module`). CI runs both from F1f-1a (PLT-009).
@@ -89,16 +89,21 @@ The backend code in `backend/src`, `backend/tests` and `backend/tools` SHALL pas
 - No rule is ignored, globally or per file, and the code has no `# noqa` comments, including the per-file `# ruff: noqa` and `# flake8: noqa` forms. The code also has no formatter suppressions: `# fmt: off`, `# fmt: on`, `# fmt: skip`, `# yapf: disable` or `# yapf: enable`. ruff is configured only in `backend/pyproject.toml`: no `ruff.toml` or `.ruff.toml` in `backend/`, and no ruff configuration file under `backend/src`, `backend/tests` or `backend/tools`.
 - Line length and the other format settings are ruff's defaults (line length 88); nothing in CVA-SPEC.md, the ADRs or the standards sets them.
 - Security rules (`S`) are not used: security scanning of Python is Bandit and Semgrep (PLT-014).
+- `[tool.ruff.lint.flake8-bugbear]` sets `extend-immutable-calls = ["fastapi.Depends"]`, so `B008` does not report FastAPI's `Depends(...)` parameter defaults; every other call in a default is still reported. It tells `B008` which call is safe; it ignores no rule.
 - **Checked by:** `uv run ruff check` and `uv run ruff format --check` in `backend/`, through a PLT-005 test. CI runs them from F1f-1a (PLT-009).
 ### Scenario: normal case
 - WHEN `ruff check` and `ruff format --check` run in `backend/` on the current tree
 - THEN both pass
+### Scenario: FastAPI dependency default
+- GIVEN a function whose parameter default is `Depends(get_thing)`, and another whose default is a call to an ordinary function, `make()`
+- WHEN `ruff check` runs
+- THEN the first passes and the second is reported as `B008`
 ### Scenario: complexity limit
 - GIVEN a function with cyclomatic complexity 11 in `backend/src`, `backend/tests` or `backend/tools`
 - WHEN `ruff check` runs
 - THEN it reports `C901` and the PLT-005 test fails; a function with complexity 10 passes
 ### Scenario: rule set weakened
-- GIVEN the ruff rule set, `max-complexity` or the target version in `backend/pyproject.toml` differs from the above, a rule is ignored, a `noqa` comment is added, a formatter suppression comment is added, or another ruff configuration file is added
+- GIVEN the ruff rule set, `max-complexity`, `extend-immutable-calls` or the target version in `backend/pyproject.toml` differs from the above, a rule is ignored, a `noqa` comment is added, a formatter suppression comment is added, or another ruff configuration file is added
 - WHEN the tests run
 - THEN the PLT-005 test fails
 
@@ -106,6 +111,7 @@ The backend code in `backend/src`, `backend/tests` and `backend/tools` SHALL pas
 `cva.domain`, `cva.application` and `cva.ports`, and the tool modules `security_gate`, `verified_binary` (PLT-013), `stack` (PLT-016, PLT-019), `osv_release` (PLT-015), `trivy_release` (PLT-020) and `completion_gate` (WF-003, specs/workflow/spec.md) in `backend/tools`, SHALL pass mypy in strict mode (ENG-1, ADR-0017, stack.md).
 - mypy is a development dependency pinned to one exact version (`==`), because its results can change between versions.
 - It is configured only in `backend/pyproject.toml` (`[tool.mypy]`): `strict = true`, `python_version = "3.12"`, `mypy_path = "src,tools"` (so mypy reads `cva` from the source tree next to the configuration, not from the installed package, and finds the gate in `tools`), the packages to check and `modules = ["security_gate", "verified_binary", "stack", "osv_release", "trivy_release", "completion_gate"]`, so a plain `uv run mypy` in `backend/` with no arguments checks exactly `cva.domain`, `cva.application`, `cva.ports` and those six tool modules. No `[[tool.mypy.overrides]]`.
+- The Pydantic mypy plugin is on: `plugins = ["pydantic.mypy"]` in `[tool.mypy]`, and `[tool.pydantic-mypy]` sets `init_forbid_extra = true`, `init_typed = true` and `warn_required_dynamic_aliases = true`. Reason: Pydantic models are allowed in `cva.application` (PLT-004); the plugin also checks `model_construct` and aliases, and without `init_typed` it would type a model's arguments as `Any`, which is weaker than mypy without it.
 - Nothing else is checked by mypy for now: not `cva.adapters`, `cva.interfaces` or `backend/tests`.
 - No `mypy.ini` or `.mypy.ini` in `backend/`, and no `setup.cfg` there with a mypy section.
 - The three layers and `backend/tools` have no `# type: ignore` comments, in any form (including with an error code such as `# type: ignore[arg-type]`).
@@ -119,12 +125,16 @@ The backend code in `backend/src`, `backend/tests` and `backend/tools` SHALL pas
 - GIVEN a module in `cva.domain`, `cva.application` or `cva.ports`, or `backend/tools/security_gate.py` or `backend/tools/verified_binary.py`, with a type error or a function without type annotations
 - WHEN `mypy` runs
 - THEN it reports an error and the PLT-006 test fails
+### Scenario: Pydantic model misused
+- GIVEN a Pydantic model in `cva.application` with an `int` field, and a call to its `model_construct` with a string for that field
+- WHEN `mypy` runs
+- THEN it reports an error; on a copy without the plugin, mypy does not
 ### Scenario: layers outside the strict set
 - GIVEN an untyped function in `cva.adapters` or `cva.interfaces`
 - WHEN `mypy` runs
 - THEN it is not reported
 ### Scenario: checking weakened
-- GIVEN the `[tool.mypy]` settings differ from the above, another mypy configuration file is added, a `# type: ignore`, a `# mypy:` comment or `typing.no_type_check` is added in a strict layer or in `backend/tools`, or a `.pyi` stub is added to `domain` or `application`
+- GIVEN the `[tool.mypy]` or `[tool.pydantic-mypy]` settings differ from the above, another mypy configuration file is added, a `# type: ignore`, a `# mypy:` comment or `typing.no_type_check` is added in a strict layer or in `backend/tools`, or a `.pyi` stub is added to `domain` or `application`
 - WHEN the tests run
 - THEN the PLT-006 test fails
 
@@ -537,15 +547,16 @@ Secrets SHALL reach the containers only as Compose secret files, generated on th
 
 ## PLT-017 Backend API health and environment check
 The backend SHALL serve unauthenticated `GET /healthz` and `GET /readyz` with no data, and SHALL refuse to start unless `APP_ENV` names a known environment and every demo-only feature it enables is allowed there (NFR-10, OPS-1, SEC-88, §4.1, §15; F1e-1).
-- **Runtime dependencies** (the first, PLT-001): `fastapi==0.168.1` (MIT) and `uvicorn==0.57.0` (BSD-3-Clause), each released 14 Dec 2026, at least 7 days old; development: `httpx==0.29.0` (BSD-3-Clause, for FastAPI's test client). Locked in `backend/uv.lock`.
+- **Runtime dependencies** (the first, PLT-001): `fastapi==0.168.1` (MIT) and `uvicorn==0.57.0` (BSD-3-Clause), each released 14 Dec 2026, at least 7 days old; development: `httpx2==2.18.1` (BSD-3-Clause, released 7 Dec 2026, for FastAPI's test client; Starlette's test client warns when it gets `httpx` instead, CHG-JG-024). `prometheus-client` is PLT-029. Locked in `backend/uv.lock`.
 - **App:** `cva.interfaces.http.app.create_app()` builds the FastAPI app; `python -m cva.interfaces.http` runs the startup check and then uvicorn on `0.0.0.0:8000` (inside the container only; host ports are PLT-018). FastAPI's documentation routes are off (`docs_url`, `redoc_url`, `openapi_url` all `None`).
 - **Routes**, exactly:
   - `GET /healthz`: `200` with `{"status": "ok"}` while the process is up (liveness).
   - `GET /readyz`: `200` with `{"status": "ready"}` when every secret named in `CVA_REQUIRED_SECRETS` (PLT-016) is a non-empty file in `CVA_SECRETS_DIR` and the database answers a query as `cva_runtime` (DB-002); otherwise `503` with `{"status": "not ready"}`, naming no secret and no cause. Later dependencies (queue) join this check when they exist.
-  - Both are "Anyone (no data)" in §4.1. A route table in `cva.interfaces.http` declares each route's permission; a test checks that every route of the app is in the table. The full authorization matrix test (SEC-16 to SEC-19) comes with F3.
+  - `GET /metrics`: PLT-029.
+  - `/healthz` and `/readyz` are "Anyone (no data)" and `/metrics` is "Internal network only" in §4.1. Their bodies are not RFC 9457 problems; other errors are (PLT-027). A route table in `cva.interfaces.http` declares each route's permission; a test checks that every route of the app is in the table. The full authorization matrix test (SEC-16 to SEC-19) comes with F3.
 - **Environment (OPS-1):** `APP_ENV` is one of `dev`, `test`, `demo`, `production`. It is configuration, not a secret, and Compose sets it (PLT-018: `dev`).
-- **Startup check (SEC-88):** the pure function `cva.application.environment.check_startup(app_env, demo_features)` returns the environment or raises `StartupRefused`: when `app_env` is missing or not one of the four, or when any demo-only feature in `demo_features` is enabled and `app_env` is not `demo`. Demo-only features (for example the demo seed users, §4) register in `cva.application.environment.DEMO_ONLY_FEATURES` when they are built; today it is empty, and the check is tested with probe features. `python -m cva.interfaces.http` also refuses to start when `CVA_SECRETS_DIR` or `CVA_REQUIRED_SECRETS` is unset or empty (D-23). On refusal the process prints one line naming the reason (never a secret) and exits with code 1 before serving.
-- **Checked by:** PLT-017 tests (FastAPI test client, in the test process): `/healthz` returns exactly the body above; `/readyz` returns 200 with the secret files and a working database, and 503 without a secret file, with an empty one or without the database, and its body names no secret; the app has exactly these two routes (plus none for documentation) and each is in the route table; `check_startup` accepts the four environments, refuses a missing, empty or unknown value, refuses an enabled probe demo feature outside `demo` and accepts it in `demo`; `DEMO_ONLY_FEATURES` is empty; `python -m cva.interfaces.http` with `APP_ENV=staging`, or without `CVA_SECRETS_DIR`, `CVA_REQUIRED_SECRETS`, `CVA_DATABASE_URL` or `CVA_DATABASE_PASSWORD_SECRET`, exits 1 without serving.
+- **Startup check (SEC-88):** the pure function `cva.application.environment.check_startup(app_env, demo_features)` returns the environment or raises `StartupRefused`: when `app_env` is missing or not one of the four, or when any demo-only feature in `demo_features` is enabled and `app_env` is not `demo`. Demo-only features (for example the demo seed users, §4) register in `cva.application.environment.DEMO_ONLY_FEATURES` when they are built; today it is empty, and the check is tested with probe features. `python -m cva.interfaces.http` also refuses to start when `CVA_SECRETS_DIR` or `CVA_REQUIRED_SECRETS` is unset or empty (D-23), naming only the settings that are missing. On refusal the process writes one JSON line naming the reason (never a secret; PLT-025) and exits with code 1 before serving.
+- **Checked by:** PLT-017 tests (FastAPI test client, in the test process): `/healthz` returns exactly the body above; `/readyz` returns 200 with the secret files and a working database, and 503 without a secret file, with an empty one or without the database, and its body names no secret; the app has exactly these three routes (plus none for documentation) and each is in the route table; `check_startup` accepts the four environments, refuses a missing, empty or unknown value, refuses an enabled probe demo feature outside `demo` and accepts it in `demo`; `DEMO_ONLY_FEATURES` is empty; `python -m cva.interfaces.http` with `APP_ENV=staging`, or without `CVA_SECRETS_DIR`, `CVA_REQUIRED_SECRETS`, `CVA_DATABASE_URL` or `CVA_DATABASE_PASSWORD_SECRET`, exits 1 without serving.
 ### Scenario: demo feature outside demo
 - GIVEN `APP_ENV=production` and a demo-only feature switched on
 - WHEN the API starts
@@ -639,6 +650,86 @@ Only `proxy` SHALL publish a host port, in every environment; `api`, `web` and `
 - WHEN a browser on the machine opens `http://127.0.0.1:8080/`
 - THEN the start page loads through `proxy`, and `api` and `web` cannot be reached directly from the host
 
+## PLT-024 Clock in UTC
+The `Clock` port SHALL give the current time as a timezone-aware UTC `datetime`, and a time without a time zone SHALL be refused (SEC-46; F2b-1).
+- **Port:** `Clock.now() -> datetime`.
+- **Rule:** `cva.domain.time.as_utc(value)` returns `value` converted to UTC, and raises `NaiveTime` (a `ValueError`) when `value` has no time zone.
+- **Adapters** in `cva.adapters.clock`: `SystemClock`, whose `now()` is `datetime.now(UTC)`; and `FixedClock(at)` for tests, which passes `at` through `as_utc` and always returns it.
+- `cva.interfaces.platform.wiring.system_clock()` gives the app its `SystemClock`.
+- The NTP requirement of SEC-46 goes in the runbook (Step 12).
+- **Checked by:** PLT-024 tests: `SystemClock().now()` has a UTC offset of zero and `tzinfo` `UTC`; `FixedClock` returns its time converted to UTC for offsets `+00:00`, `+03:00` and `-05:00`; `FixedClock` and `as_utc` raise `NaiveTime` for a naive time.
+### Scenario: naive time
+- GIVEN a `datetime` without a time zone
+- WHEN `as_utc` or `FixedClock` gets it
+- THEN it raises `NaiveTime`
+
+## PLT-025 Structured JSON logs
+The API SHALL write its logs as one JSON object per line on standard output, with the `request_id` of the request being handled, and SHALL never write passwords, tokens, secrets, report text, quotes, borrower refs or personal data in them (NFR-9, SEC-27, coding-standards §4, stack.md, ADR-0019; F2b-2a).
+- **Setup:** `cva.interfaces.platform.logs.configure(clock)` uses the standard library's `logging` (no new library): one handler on the root logger, writing to standard output through `JsonFormatter`. The `cva` and `uvicorn` loggers log at `INFO` and above; loggers outside `cva` and `uvicorn` log at `WARNING` and above, enforced by a level filter on the handler, so a library logger that sets a lower level of its own is still held at `WARNING`. uvicorn runs with `log_config=None` and `access_log=False`, so its own messages use the same handler and its plain-text access log is off.
+- **Fields:** each line has exactly `time` (from the `Clock`, ISO 8601 in UTC), `level`, `logger`, `event` (the message) and `request_id` (`null` outside a request), plus only these, when the code gives them: `method`, `route`, `status`, `duration_ms`, `error_type`, `error_at`, `reason` (the startup refusal's reason, below), and the audit fields of PLT-026. Any other field given to a log call is dropped.
+- **Fixed events:** in `cva` code, `event` is a fixed text, given as a literal string with no further arguments; values go only in the allowed fields.
+- **`method`** is one of `GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`; any other value is written as `OTHER`, in logs and in metrics (PLT-029).
+- **Exceptions:** a line never holds an exception's message, its traceback, source text or variable values. An unhandled error gives only `error_type` (the exception's class name) and `error_at` (the module and line number where the exception was raised, for example `cva.interfaces.http.app:42`).
+- **`request_id`:** a new UUID4 for each request, made by the API's request middleware (never taken from the request) and kept in a context variable while the request is handled. A log call cannot replace it; outside a request, an audit event's own `request_id` is written (PLT-026).
+- **One `request` line per request**, with `method`, `route` (the matched route's path template, for example `/readyz`; `null` when no route matched; never the raw path or the query string), `status` and `duration_ms`.
+- **Startup:** the startup refusal in `python -m cva.interfaces.http` (PLT-017) is written as a JSON line too: `event` `startup_refused`, with the reason in `reason` (never a secret).
+- **Checked by:** PLT-025 tests: every line is JSON with only the allowed keys; the lines of one request share its `request_id`, which is a UUID4, two requests have different ones, and a log call cannot replace it; a token planted in the query string, a header, a cookie, the body (also a body that is validated and refused) and the HTTP method appears in no line, and the planted method is written as `OTHER`; an exception whose message holds a planted token logs only `error_type` and `error_at`, and `error_at` is the module and line of the `raise`; a log line from a library logger below `WARNING` is not written; every logging call in `backend/src/cva` has a literal message and no further arguments (an AST check); `python -m cva.interfaces.http` runs uvicorn with `log_config=None` and `access_log=False`; each startup refusal is one JSON line; in the running stack, the `api` container's log lines are JSON (container test).
+### Scenario: token in a request
+- GIVEN a request with a planted token in its query string, headers, cookie, body and HTTP method
+- WHEN the API handles it
+- THEN no log line contains the token, its `request` line has the route template, not the raw path, and its method is `OTHER`
+
+## PLT-026 Audit events to the JSON logs
+The `AuditSink` port SHALL take audit events, and until F4 its only adapter SHALL write them to the JSON logs, with no passwords, tokens or personal data (SEC-22, SEC-27, ADR-0014; product owner, 23 Dec 2026; F2b-2b).
+- **Event:** `cva.domain.audit` holds `AuditCategory` (`change`, `security`, `access`; SEC-22) and the frozen `AuditEvent`, with exactly these fields: `category`, `action`, `occurred_at` (passed through `as_utc`), `request_id`, `actor_id` (a UUID, or none), `entity`, `entity_id`, `ip`. They are the `audit_log` columns (§9) that F2 needs. There is no free-form payload, so a password or token has no field to go in; `before` and `after` come with F4, with SEC-47's redaction.
+- **Port:** `AuditSink.record(event: AuditEvent) -> None`.
+- **Adapter:** `cva.adapters.audit.LogAuditSink` writes one `INFO` line on the `cva.audit` logger with `event` `"audit"` and the event's fields except `ip`, which is personal data (coding-standards §4) and is stored only in `audit_log` from F4.
+- **Usernames:** a username typed at login is never written to the JSON logs. A failed login for an existing user is recorded by user id. ADR-0013's recorded usernames come with `audit_log` in F4.
+- F4 replaces this adapter, in `cva.interfaces.platform.wiring`, with the hash-chained `audit_log` adapter; the port stays the same.
+- **Checked by:** PLT-026 tests: one recorded event gives one JSON line with exactly these fields, and no `ip`; `AuditEvent` has exactly the fields above (none for a username), refuses an unknown field and a naive `occurred_at`.
+### Scenario: security event
+- GIVEN a `security` event with an actor and an IP address
+- WHEN `LogAuditSink` records it
+- THEN one JSON line holds its category, action, time, request, actor and entity, and not the IP address
+
+## PLT-027 Errors as RFC 9457 problems
+Every error response of the API SHALL be an RFC 9457 problem with `request_id` and no internals (§15, SEC-54, stack.md; F2b-3a).
+- **One error mapper,** `cva.interfaces.http.errors`, for HTTP errors (for example `404`, `405`), validation errors (`422`) and any exception the code does not handle (`500`).
+- **Body,** with content type `application/problem+json`: `type` `"about:blank"`, `title` (the standard reason phrase of the status, as Python's `http.HTTPStatus` gives it; for example "Unprocessable Entity" for `422`), `status` and `request_id`. A `422` adds `errors`: a list of `{"location": [...], "type": "..."}` from validation, without the input values or messages. A location may name a field the client sent, such as an unknown one.
+- **Headers:** the mapper keeps the headers of the HTTP error, for example `Allow` on `405` and `Retry-After` on `429`.
+- **`500`:** title "Internal Server Error" and nothing about the cause. This is the one error-mapping layer of ENG-5, not a handler that hides errors: every such error is logged at `ERROR`. The request middleware catches the exception, so no traceback reaches the response or the logs; the `request_failed` log line has `error_type` and `error_at` (the module and line number where the exception was raised), never the message, traceback, source text or variable values (PLT-025).
+- `/healthz` and `/readyz` keep their PLT-017 bodies.
+- **Checked by:** PLT-027 tests: an unknown path (`404`), a wrong method (`405`, with its `Allow` header), a probe route with a bad body (`422`) and a probe route that raises an exception with a planted message (`500`) each return the body above with the content type, and a `request_id` equal to the request's log line; the planted message is in neither the body nor the logs, and the `request_failed` line has `error_type` and `error_at`.
+### Scenario: unhandled error
+- GIVEN a route that raises an exception
+- WHEN it is called
+- THEN the response is `500` with the problem body and `request_id`, and holds no traceback or exception message
+
+## PLT-028 Strict request validation
+Every request body SHALL be validated by a strict Pydantic model that refuses unknown fields and does not convert types (SEC-50, stack.md; F2b-3b).
+- **Dependency:** `pydantic==2.14.4` (MIT) is a direct runtime dependency, pinned to the version already in `backend/uv.lock`.
+- `cva.interfaces.http.schemas.StrictModel` is a Pydantic `BaseModel` with `ConfigDict(strict=True, extra="forbid")`. Every request body model is a subclass of it.
+- In strict mode a UUID, date, datetime, `Decimal` or enum sent as a JSON string is refused. The first body that needs one adds a shared field type that accepts only a JSON string in the right format; `StrictModel` itself is never loosened.
+- Path and query parameters are validated by the first routes that have them.
+- No route has a request body yet; the login routes (F2e-3a) are the first.
+- **Checked by:** PLT-028 tests: every route of the app with a request body takes exactly a `StrictModel` subclass, and a plain model, an optional model, a `dict` or a scalar body is detected (on a probe app); `StrictModel`'s configuration is exactly the above; a probe route refuses an unknown field and a string `"1"` for an integer field with `422` (PLT-027), and accepts a valid body.
+### Scenario: unknown field
+- GIVEN a request body with a field its model does not declare
+- WHEN it is sent
+- THEN the response is a `422` problem and the route's code does not run
+
+## PLT-029 Metrics
+The API SHALL serve `GET /metrics` in the Prometheus text format, reachable only on the internal network (NFR-9, §4.1, §15, ADR-0019; F2b-4).
+- **Library:** `prometheus-client==0.27.0` (Apache-2.0 AND BSD-2-Clause, released 15 Dec 2026), a runtime dependency, used only in `cva.interfaces`. Each app has its own registry.
+- **Per process:** `/metrics` on `api` shows only the `api` process. How `worker` and `scheduler` expose job, queue, LLM and data-quality metrics is decided with F7, on the internal network only (ADR-0019).
+- **Metric now:** `cva_http_request_duration_seconds`, a histogram with labels `method` (as in PLT-025: one of the seven methods, otherwise `OTHER`), `route` (the path template; `unmatched` when no route matched) and `status`, with the library's default buckets. The other NFR-9 metrics come with their features.
+- **Route:** `/metrics` is in the route table as "internal network only" (§4.1), with no sign-in (§15). Like the probes it is served at the root path, and `proxy` forwards only `/api/v1/` to `api` (PLT-023), so it cannot be reached through `proxy`.
+- **Checked by:** PLT-029 tests: through the test client, `/metrics` returns `200` in the Prometheus text format, and after a request to `/healthz` holds `cva_http_request_duration_seconds` with `route="/healthz"`; a request to an unknown path is counted as `route="unmatched"`, never with its raw path; a request with a planted method is counted as `method="OTHER"`; the buckets are the library's defaults; only `cva.interfaces` imports `prometheus_client`. Container tests: `http://api:8000/metrics` answers from inside the stack, and `http://127.0.0.1:8080/metrics` and `http://127.0.0.1:8080/api/v1/metrics` do not return the metric.
+### Scenario: through the proxy
+- GIVEN the stack is up
+- WHEN `/metrics` is requested through `proxy` at `127.0.0.1:8080`
+- THEN the metrics are not returned
+
 ## Project documents (ENG-12, ENG-15)
 The pull-request template (`.github/pull_request_template.md`) and `REVIEW.md` follow ENG-12, `CHANGELOG.md` follows ENG-15 (Keep a Changelog, SemVer; the `v0.1.0-demo` tag comes at release), and `README.md` holds the setup in at most 10 steps (§19). They are documents, checked in review, not by tests.
 
@@ -664,3 +755,4 @@ The pull-request template (`.github/pull_request_template.md`) and `REVIEW.md` f
 - CHG-JG-023 2026-12-22: added PLT-021 internal networks and the egress proxy (F1e-2), PLT-022 container hardening (F1e-4a), PLT-023 host ports and the `proxy` (F1e-4b); PLT-009 adds backend job steps 14 to 16 (the Linux proof that `proxy` has no way out, D-24); PLT-012 adds Dependabot `ignore` rules, the two `deploy/` image folders and the hand-updated Debian `squid` and `nginx` versions; PLT-016 allows `HTTPS_PROXY` and `NO_PROXY` and covers four `.dockerignore` files; PLT-018 adds the networks, `egress-proxy`, `proxy` and `APP_ENV` from the shell, and moves the smoke test to the proxy; PLT-020 scans four images; references to ADR-0007 now point to ADR-0018 (which supersedes it)
 - CHG-US-002 2026-12-23: PLT-013 adds two exceptions for wcmatch CVE-2026-141598 / GHSA-5fhc-4v76-7q52 (15 entries); PLT-014's rule path pattern guard covers both wcmatch advisories
 - CHG-US-003 2026-12-23: the database joins the stack (specs/database/spec.md): PLT-001 dependencies; PLT-012 `/deploy/db`; PLT-016 three database secrets, each service gets only its own; PLT-017 `/readyz` checks the database; PLT-018 `db` and `migrate`; PLT-020 `cva/db:local`; PLT-021 `NO_PROXY`; PLT-022 `db`, `migrate` and the one-off exception
+- CHG-JG-024 2026-12-23: added PLT-024 Clock in UTC, PLT-025 structured JSON logs, PLT-026 audit events to the JSON logs, PLT-027 RFC 9457 errors, PLT-028 strict request validation, PLT-029 metrics (F2b); PLT-003 `Clock` and `AuditSink` get their methods; PLT-005 `extend-immutable-calls` for `fastapi.Depends`; PLT-006 Pydantic mypy plugin; PLT-001 Pydantic, `httpx2` and `prometheus-client` (ADR-0019); PLT-017 `httpx2`, `/metrics` route (F2a)

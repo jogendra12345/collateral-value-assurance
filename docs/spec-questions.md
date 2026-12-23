@@ -7,6 +7,7 @@ Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new q
 | # | Question | Raised by | Date | Affects |
 |---|---|---|---|---|
 | Q-13 | Should the database also refuse `Infinity` in `market_transaction.area_source_value`? It has no fixed scale, so it accepts it; the other money, area and rate columns cannot hold it. Suggested: yes, like `NaN` (D-27) | US (tester agent) | 23 Dec 2026 | DB-008, CHG-US-003 |
+| Q-14 | CVA-SPEC §15 says "OpenAPI generated from code; interactive docs disabled outside `dev`", but PLT-017 (since CHG-JG-022) turns off `openapi_url`, `docs_url` and `redoc_url` in every environment, so `dev` has no OpenAPI either. Suggested: serve the OpenAPI document and the interactive docs only when `APP_ENV=dev`, in a later change, and test that they are off in the other three | JG (reviewer agent, CHG-JG-024) | 2026-12-23 | §15, PLT-017 |
 
 ## Decided
 

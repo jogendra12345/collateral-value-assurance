@@ -1,6 +1,6 @@
 # Stack (project-specific rules)
-Summary of the accepted ADRs (docs/architecture/adr/ADR-0001 to ADR-0017) for CVA. The ADRs are the source; if this file and an ADR disagree, the ADR wins and this file is corrected. Universal rules: docs/standards/coding-standards.md.
-Last updated: 2026-12-18. Change a technology only through /adr; change a rule here only through /change.
+Summary of the accepted ADRs (docs/architecture/adr/ADR-0001 to ADR-0019) for CVA. The ADRs are the source; if this file and an ADR disagree, the ADR wins and this file is corrected. Universal rules: docs/standards/coding-standards.md.
+Last updated: 2026-12-23. Change a technology only through /adr; change a rule here only through /change.
 
 Rules marked **[Important]** are must-fix in review (REVIEW.md).
 
@@ -50,6 +50,7 @@ These replace the matching universal rules in coding-standards.md for this proje
 | Antivirus | ClamAV `clamd`, signatures baked in at image build; `eicar_stub` in dev/CI | 0016 |
 | Tests | pytest, pytest-cov, Hypothesis, Testcontainers, Schemathesis, Vitest + Testing Library, Playwright + axe-core, OWASP ZAP | 0017 |
 | Lint, format, types | ruff (incl. complexity ≤ 10), mypy `--strict` (domain, application, ports), import-linter; ESLint + Prettier; pre-commit | 0001, 0002, 0006, 0017 |
+| Logs and metrics | Standard-library `logging` with one JSON formatter; `prometheus-client` for `/metrics` (internal network only); tracing and dashboards [P] | 0019 |
 | Security scanning | Semgrep CE, Bandit, pip-audit, OSV-Scanner, gitleaks, Trivy (images, config, licences), CycloneDX SBOM; Dependabot | 0017 |
 
 All components are free to use (product-owner constraint). GPL/AGPL software is used only unmodified as separate services: Redis, Squid and ClamAV.

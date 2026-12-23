@@ -101,6 +101,12 @@ def test_plt_006_mypy_configuration_matches_the_spec() -> None:
             "trivy_release",
             "completion_gate",
         ],
+        "plugins": ["pydantic.mypy"],
+    }
+    assert pyproject["tool"]["pydantic-mypy"] == {
+        "init_forbid_extra": True,
+        "init_typed": True,
+        "warn_required_dynamic_aliases": True,
     }
 
 
@@ -147,6 +153,39 @@ def _add_probe(backend: Path, layer: str, source: str) -> str:
     probe = backend / "src" / "cva" / layer / "probe.py"
     probe.write_text(f'"""Probe."""\n\n{source}', encoding="utf-8")
     return probe.relative_to(backend).as_posix()
+
+
+PYDANTIC_MISUSE = (
+    "from pydantic import BaseModel\n\n\n"
+    "class Probe(BaseModel):\n    x: int\n\n\n"
+    'def f() -> Probe:\n    return Probe.model_construct(x="z")\n'
+)
+
+
+def test_plt_006_pydantic_model_construct_misuse_is_caught(
+    backend_copy: Path,
+) -> None:
+    """Only the Pydantic plugin types `model_construct` (PLT-006)."""
+    probe = _add_probe(backend_copy, "application", PYDANTIC_MISUSE)
+    result = _mypy(backend_copy)
+    assert result.returncode != 0
+    assert f"{probe}:" in result.stdout.replace("\\", "/")
+    assert "model_construct" in result.stdout
+
+
+def test_plt_006_without_the_plugin_the_misuse_is_not_caught(
+    backend_copy: Path,
+) -> None:
+    """The misuse above shows that the plugin is on (PLT-006)."""
+    pyproject = backend_copy / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    assert text.count('plugins = ["pydantic.mypy"]\n') == 1
+    pyproject.write_text(
+        text.replace('plugins = ["pydantic.mypy"]\n', ""), encoding="utf-8"
+    )
+    _add_probe(backend_copy, "application", PYDANTIC_MISUSE)
+    result = _mypy(backend_copy)
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_plt_006_unchanged_copy_passes_mypy(backend_copy: Path) -> None:

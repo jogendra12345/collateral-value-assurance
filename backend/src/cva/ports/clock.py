@@ -1,10 +1,12 @@
-"""`Clock` port (CVA-SPEC §8.2, PLT-003)."""
+"""`Clock` port (CVA-SPEC §8.2, PLT-003, PLT-024)."""
 
+from datetime import datetime
 from typing import Protocol
 
 
 class Clock(Protocol):
-    """The current time. The UTC rule (SEC-46) comes with F2.
+    """The current time, always timezone-aware UTC (SEC-46)."""
 
-    No methods yet: they are added by the first change that uses this port.
-    """
+    def now(self) -> datetime:
+        """The current time in UTC."""
+        ...
