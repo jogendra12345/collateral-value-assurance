@@ -53,7 +53,13 @@ def _trivy_script() -> str:
 GATE = "uv run python tools/security_gate.py"
 TRIVY = '--program "$RUNNER_TEMP/trivy" --cache-dir "$RUNNER_TEMP/trivy-cache"'
 # Every image the Compose file builds (PLT-020, PLT-021, PLT-023).
-IMAGES = ("cva/api:local", "cva/web:local", "cva/egress-proxy:local", "cva/proxy:local")
+IMAGES = (
+    "cva/api:local",
+    "cva/web:local",
+    "cva/egress-proxy:local",
+    "cva/proxy:local",
+    "cva/db:local",
+)
 IMAGE_ARGS = " ".join(f"--image {image}" for image in IMAGES)
 IMAGES_JOB = {
     "name": "images",
@@ -108,7 +114,7 @@ def test_plt_020_every_compose_image_is_scanned() -> None:
 
     services = _compose_config()["services"]
     assert isinstance(services, dict)
-    assert sorted(s["image"] for s in services.values()) == sorted(IMAGES)
+    assert {s["image"] for s in services.values()} == set(IMAGES)
     assert sorted(stack.IMAGES) == sorted(IMAGES)
 
 

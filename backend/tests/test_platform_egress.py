@@ -66,6 +66,8 @@ def test_plt_021_networks_keep_every_service_internal() -> None:
         "web": ["internal"],
         "egress-proxy": ["internal", "outbound"],
         "proxy": ["edge", "internal"],
+        "db": ["internal"],
+        "migrate": ["internal"],
     }
 
 
@@ -180,7 +182,8 @@ def test_plt_021_api_has_no_way_out_but_the_allow_list(stack_up: Path) -> None:
 def test_plt_021_no_proxy_sends_services_direct(stack_up: Path) -> None:
     from container import compose
 
-    hosts = ["localhost", "127.0.0.1", "api", "web", "egress-proxy", "proxy"]
+    services = ["api", "web", "egress-proxy", "proxy", "db", "migrate"]
+    hosts = ["localhost", "127.0.0.1", *services]
     code = (
         "import json, sys, urllib.request as u; print(json.dumps([u.getproxies(), "
         "{h: bool(u.proxy_bypass(h)) for h in sys.argv[1:]}]))"
@@ -209,5 +212,4 @@ def test_plt_021_no_proxy_sends_services_direct(stack_up: Path) -> None:
         code,
     )
     assert (direct.returncode, direct.stdout.strip()) == (0, "200"), direct.stderr
-    services = {"api", "web", "egress-proxy", "proxy"}
     assert [m["host"] for m in _squid_log(stack_up) if m["host"] in services] == []

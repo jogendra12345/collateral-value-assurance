@@ -71,6 +71,7 @@ Decided 23 Dec 2026.
 - **JG owns:** `user`, `session`, `audit_log`, `audit_anchor`, `report`, `report_page`, `extracted_field`, `comparable`, `finding`, `llm_call`.
 - **Dev 2 owns:** `municipality`, `district`, `valuer_firm`, `valuer`, `borrower_group`, `property`, `loan`, `valuation`, `data_source`, `ingestion_run`, `market_transaction`, `market_rejected_row`, `district_index`, `job`, `config_version`.
 - `finding` and `valuation` are written by both; their shape is agreed in G0.
+- CHG-US-003 (23 Dec 2026): Dev 2 creates all 27 tables in one change, while JG is not available, including JG's tables, `audit_chain_head` and the new `valuer_scorecard` (Dev 2 owns it). It replaces, for creating the tables only, the order above (G0, G5, the report tables piece) and the table parts of later items. Ownership does not change: JG reviews their tables and the shape of `finding` and `valuation` before the merge, and G0 still agrees that shape; a correction is a new migration.
 - Only the owner changes a table. No manual changes to any database. Never edit a merged migration. Pull `main` before creating a migration.
 - There is always exactly one Alembic head (checked by the F2c-3a test).
 

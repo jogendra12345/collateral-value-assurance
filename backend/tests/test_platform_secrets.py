@@ -14,7 +14,18 @@ import stack
 import yaml
 from hooked_repo import REPO_DIR, git
 
-NAMES = ["app_secret_key"]
+NAMES = [
+    "app_secret_key",
+    "db_admin_password",
+    "db_migration_password",
+    "db_runtime_password",
+]
+# Each service mounts only the secrets it uses.
+MOUNTED = {
+    "api": ["app_secret_key", "db_runtime_password"],
+    "db": ["db_admin_password", "db_migration_password", "db_runtime_password"],
+    "migrate": ["db_migration_password"],
+}
 DOCKERIGNORE = (
     ".env*\nsecrets/\n.git/\nnode_modules/\n.next/\n.venv/\ncoverage/\n"
     "**/__pycache__/\n.pytest_cache/\n.mypy_cache/\n.ruff_cache/\n"
@@ -61,6 +72,15 @@ def test_plt_016_generator_creates_random_files_and_prints_only_names(
     assert unchanged
 
 
+def test_plt_016_secret_files_end_with_a_plain_newline(tmp_path: Path) -> None:
+    """Also on Windows: PostgreSQL would take a carriage return as password text."""
+    stack.generate(tmp_path, ["first_key"])
+    content = (tmp_path / "first_key").read_bytes()
+    # Booleans only, so a failure never prints a generated value.
+    shape = (b"\r" in content, content.endswith(b"\n"), len(content) == 65)
+    assert shape == (False, True, True)
+
+
 @pytest.mark.parametrize("name", ["Upper", "with-dash", "../escape", "", "a/b"])
 def test_plt_016_bad_secret_name_is_refused(tmp_path: Path, name: str) -> None:
     with pytest.raises(ValueError, match="secret name"):
@@ -85,7 +105,8 @@ def test_plt_016_missing_secret_stops_make_up(
 
 
 @pytest.mark.parametrize(
-    "folder", ["backend", "frontend", "deploy/egress-proxy", "deploy/proxy"]
+    "folder",
+    ["backend", "frontend", "deploy/egress-proxy", "deploy/proxy", "deploy/db"],
 )
 def test_plt_016_dockerignore_leaves_secrets_out(folder: str) -> None:
     assert (REPO_DIR / folder / ".dockerignore").read_text("utf-8") == DOCKERIGNORE
@@ -123,6 +144,10 @@ def test_plt_016_environment_allow_list_is_exactly_the_spec() -> None:
         "NEXT_TELEMETRY_DISABLED",
         "HOSTNAME",
         "PORT",
+        "CVA_DATABASE_URL",
+        "CVA_DATABASE_PASSWORD_SECRET",
+        "POSTGRES_DB",
+        "POSTGRES_PASSWORD_FILE",
     }
 
 
@@ -135,6 +160,12 @@ def test_plt_016_compose_passes_secrets_only_as_files() -> None:
         assert Path(entry["file"]).as_posix().endswith(f"/secrets/{name}")
     services = config["services"]
     assert isinstance(services, dict)
+    mounted = {
+        n: [s["source"] for s in service["secrets"]]
+        for n, service in services.items()
+        if "secrets" in service
+    }
+    assert mounted == MOUNTED
     for name, service in services.items():
         env = service.get("environment") or {}
         assert set(env) <= stack.ENVIRONMENT_ALLOW_LIST, name

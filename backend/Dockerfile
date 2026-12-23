@@ -14,6 +14,9 @@ FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71
 WORKDIR /app
 COPY --from=build /app/.venv /app/.venv
 COPY src /app/src
+# DB-003: the one-off `migrate` service runs these.
+COPY alembic.ini /app/
+COPY migrations /app/migrations
 ENV PATH="/app/.venv/bin:$PATH" PYTHONPATH=/app/src PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 USER 10001
 EXPOSE 8000

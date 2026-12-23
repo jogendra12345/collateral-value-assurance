@@ -2,6 +2,7 @@
 name: estimate
 description: Before building a feature, list its tasks, size it S/M/L on task count, risk and newness, predict a time range from this project's real history, and record the start time in docs/plan/estimates.csv.
 disable-model-invocation: true
+user-invocable: false
 argument-hint: <requirement IDs and short name, e.g. FR-4-0 to FR-4-3 benchmark peer set>
 ---
 Feature: $ARGUMENTS

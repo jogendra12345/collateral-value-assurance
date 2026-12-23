@@ -20,7 +20,8 @@ Build [D] items only unless told otherwise; [P] items are design-only (SPEC §7)
 - Never edit synthetic/answer_keys/*.yaml, test thresholds or gate settings to get green. If one seems wrong, explain and wait.
 - Never disable, skip or weaken a test, lint rule or security check.
 - Use only this repo's SDD setup (/change, /adr, specs/, docs/). Do not install or use OpenSpec, Spec Kit or other SDD frameworks.
-- Never give time estimates in minutes or days; use /estimate.
+- Never give time estimates in minutes or days. Estimation is off on this branch: do not run /estimate or /record-actual, and do not split work to fit an estimate size. Write `Estimate: off (branch)` in change records.
+- Group related small changes into one pull request; do not open one per small change. Open a pull request only when I ask.
 
 # Architecture (SPEC §8)
 - Hexagonal: domain/ is pure (no I/O, no framework imports); application/ uses ports/; adapters/ implement ports; interfaces/ = HTTP/worker. Layer boundaries are checked in CI (SPEC §8.2, ENG-7).
@@ -59,4 +60,4 @@ make e2e | make record | make quality
 After each change: make check && make golden (and make security for security-relevant changes).
 
 # Definition of done
-SPEC §18 gates green for the touched scope; spec, change record and ADRs updated where relevant; estimate recorded (paused from F1f-1g-2 to the end of F1; resumes at F2, see docs/plan/build-order.md).
+SPEC §18 gates green for the touched scope; spec, change record and ADRs updated where relevant; no estimate needed on this branch (this overrides docs/plan/build-order.md).

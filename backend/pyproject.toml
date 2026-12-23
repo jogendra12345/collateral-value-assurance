@@ -3,7 +3,13 @@ name = "cva"
 version = "0.0.0"
 description = "Collateral Value Assurance backend (CVA-SPEC v1.0, Demo 1)"
 requires-python = "==3.12.*"
-dependencies = ["fastapi==0.168.1", "uvicorn==0.57.0"]
+dependencies = [
+    "alembic==1.20.1",
+    "fastapi==0.168.1",
+    "psycopg[binary]==3.3.10",
+    "sqlalchemy==2.0.59",
+    "uvicorn==0.57.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14"]
@@ -21,6 +27,7 @@ dev = [
     "pytest-cov>=7.1.0",
     "pyyaml>=6.0.3",
     "ruff==0.17.8",
+    "testcontainers==4.15.0",
     "types-pyyaml>=6.0.12",
 ]
 

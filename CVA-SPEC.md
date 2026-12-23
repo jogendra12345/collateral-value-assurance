@@ -301,33 +301,34 @@ ADRs for this version (ENG-13): 001 architecture, 002 database, 003 job queue, 0
 
 ## 9. Data model
 
-**Conventions.** Every table: `id` (UUID), `created_at`, `updated_at` (UTC timestamps with time zone), `created_by`, `updated_by`. Every mutable business table also has `version` (integer) for optimistic locking (FR-9-9). **Money:** exact decimal, 2 places, QAR — never floating point. **Areas:** exact decimal, 2 places, sqm, with an explicit basis. Business records are never hard-deleted; corrections create new versions.
+**Conventions.** Every table: `id` (UUID), `created_at`, `updated_at` (UTC timestamps with time zone), `created_by`, `updated_by` (the `user`; empty when a background job writes the row). Every mutable business table also has `version` (integer) for optimistic locking (FR-9-9). **Money:** exact decimal, 2 places, QAR — never floating point. **Areas:** exact decimal, 2 places, sqm, with an explicit basis. Business records are never hard-deleted; corrections create new versions.
 
 **Internal property types:** `vacant_land`, `residence` (villa/house), `residential_building`, `residential_unit` (apartment), `commercial_admin_building`, `commercial_shop`, `service_building` — mirroring categories seen in public MoJ reporting; the label mapping is configuration.
 
 | Entity | Key fields |
 |---|---|
-| `user` | email, name, role, password_hash (argon2id), mfa_secret (app-encrypted; MFA is [P]), status, failed_logins, locked_until, last_login_at |
-| `session` | user_id, token_hash, created_at, last_seen_at, expires_at, ip, user_agent |
+| `user` | username (unique, used to sign in), email, name, role, password_hash (argon2id), mfa_secret (app-encrypted; MFA is [P]), status, failed_logins, locked_until, last_login_at |
+| `session` | user_id, token_hash, csrf_token_hash, created_at, last_seen_at, expires_at, ip, user_agent |
 | `municipality`, `district` | name; district.municipality_id |
-| `valuer_firm` | code, name (fictional), on_panel, panel_expiry_date, rics_regulated, source_ref |
-| `valuer` | firm_id, name (fictional), registration_no, registration_expiry |
-| `borrower_group` | ref, source_ref (synthetic) |
-| `property` | ref, source_ref, district_id, property_type, plot_area_sqm, bua_sqm, unit_area_sqm, plot_no, pin |
-| `loan` | ref, source_ref, borrower_ref (synthetic), borrower_group_id, borrower_category (`qatari`, `qatari_company`, `resident`, `resident_company`, `non_resident`), purpose (`residential`, `investment_commercial`, `other_corporate`), origination_value, property_id, outstanding_amount, start_date |
-| `valuation` | property_id, valuer_firm_id, valuer_id, instruction_date, inspection_date, valuation_date, report_date, approach, method, market_value, adopted_rate_sqm, rate_basis, restricted_marketing_value, restricted_marketing_period_days, reinstatement_value, is_second_valuation, status (`current`, `superseded`, `second`, `uploaded`), origin (`collateral_system`, `uploaded_report`), historic_defect_count. **`uploaded`** = a report uploaded into CVA and checked; it is never the bank's official (`current`) value in this version |
-| `report` | valuation_id, object_key, sha256, original_filename_sanitised, page_count, av_status, processing_status, pipeline_version, uploaded_by |
+| `valuer_firm` | code, name (fictional), on_panel, panel_expiry_date, rics_regulated, source_ref, ingestion_run_id |
+| `valuer` | firm_id, name (fictional), registration_no, registration_expiry, ingestion_run_id |
+| `borrower_group` | ref, source_ref (synthetic), ingestion_run_id |
+| `property` | ref, source_ref, district_id, property_type, plot_area_sqm, bua_sqm, unit_area_sqm, plot_no, pin, ingestion_run_id |
+| `loan` | ref, source_ref, borrower_ref (synthetic), borrower_group_id, borrower_category (`qatari`, `qatari_company`, `resident`, `resident_company`, `non_resident`), purpose (`residential`, `investment_commercial`, `other_corporate`), origination_value, property_id, outstanding_amount, start_date, ingestion_run_id |
+| `valuation` | property_id, valuer_firm_id, valuer_id, instruction_date, inspection_date, valuation_date, report_date, approach, method, market_value, adopted_rate_sqm, rate_basis, restricted_marketing_value, restricted_marketing_period_days, reinstatement_value, is_second_valuation, status (`current`, `superseded`, `second`, `uploaded`), origin (`collateral_system`, `uploaded_report`), historic_defect_count, source_ref and ingestion_run_id (both empty for `uploaded`). **`uploaded`** = a report uploaded into CVA and checked; it is never the bank's official (`current`) value in this version |
+| `report` | ref (short reference shown on screens, for example R1), valuation_id, object_key, sha256, original_filename_sanitised, size_bytes, page_count, av_status, processing_status, pipeline_version, uploaded_by |
 | `report_page` | report_id, page_no, text, is_ocr, image_object_key, words (structured: each word's text and its box on the page image, used to highlight quotes, FR-9-1) |
 | `extracted_field` | report_id, field_key, value_raw, value_normalised (structured), page_no, quote, citation_verified, status (`found`, `not_found`) |
-| `comparable` | report_id, source_reference, district_id, property_type, date, area_sqm, area_basis, price, rate_sqm, adjustments (structured), adjusted_rate_sqm, matched_transaction_id, match_status |
-| `finding` | report_id, rule_id, ruleset_version, severity (`red`, `amber`, `info`), title, explanation, page_no, quote, evidence (structured), reviewer_status (`open` in this version), reviewer_reason, reviewed_by, reviewed_at |
+| `comparable` | report_id, position (order in the report), page_no, quote, citation_verified, source_reference, district_id, property_type, date, area_sqm, area_basis, price, rate_sqm, adjustments (structured), adjusted_rate_sqm, matched_transaction_id, match_status |
+| `finding` | report_id, rule_id, ruleset_version, severity (`red`, `amber`, `info`), title, short_title (label for lists), explanation, page_no, quote, evidence (structured), reviewer_status (`open` in this version), reviewer_reason, reviewed_by, reviewed_at |
 | `data_source` | name (`moj_weekly`, `collateral_system`, `valuer_registry`), adapter (`simulated` / `prod`), schedule, last_success_at, last_error, record_count |
 | `ingestion_run` | data_source_id, started_at, finished_at, status, received, loaded, rejected, dq_report (structured), source_document_key, source_sha256 |
 | `market_transaction` | data_source_id, source_reference (MoJ: transaction number + parcel number), transaction_ref, parcel_ref, municipality_id, district_id, source_property_label, source_planning_label, property_type, area_source_value, area_source_unit, area_basis, area_sqm and value_qar (whole property), shares_sold, shares_total, share_area_sqm, share_value_qar, is_partial_share (shares_sold < shares_total); share fields are null for residential units (table 2), where is_partial_share is false, rate_sqm (MoJ's published Price Per Square Meter, which is whole-property value ÷ unrounded area; value_qar ÷ area_sqm only if not published), period_start, period_end, transaction_date (nullable; MoJ registration date), ingestion_run_id; unique (data_source_id, source_reference) |
-| `market_rejected_row` | ingestion_run_id, raw (structured), reasons |
+| `market_rejected_row` | ingestion_run_id, raw (structured), reasons (structured) |
 | `district_index` | district_id, property_type, area_basis, quarter, median_rate_sqm, index_value (base 100), n, method, confidence |
+| `valuer_scorecard` | valuer_firm_id (one row per firm), refreshed_at, volume, value_share_pct, deviation_count, mean_deviation_pct, deviation_ci_lower_pct, deviation_ci_upper_pct, over_10_pct, mean_second_valuation_variance_pct, historic_defect_count, median_turnaround_days, over_sla_pct, rotation_count, is_flagged. Written only by the background refresh (FR-11-5) |
 | `config_version` | name, version, content (structured), changed_by, reason, active |
-| `audit_log` | seq (monotonic sequence), category (`change`, `security`, `access`), actor_id, action, entity, entity_id, before, after, ip, request_id, occurred_at, prev_hash, row_hash |
+| `audit_log` | seq (monotonic sequence), category (`change`, `security`, `access`), actor_id, action, entity, entity_id, before (structured), after (structured), ip, request_id, occurred_at, prev_hash, row_hash |
 | `audit_anchor` | seq_upto, head_hash, written_at, export_object_key |
 | `job` | type, idempotency_key, entity_id, status, attempts, progress_pct, error, dead_lettered |
 | `llm_call` | prompt_id, prompt_version, input_hash, provider, model, latency_ms, tokens_in, tokens_out, response (structured) |

@@ -39,7 +39,10 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
     assert pyproject["project"]["name"] == "cva"
     assert pyproject["project"]["requires-python"] == "==3.12.*"
     assert pyproject["project"]["dependencies"] == [
+        "alembic==1.20.1",
         "fastapi==0.168.1",
+        "psycopg[binary]==3.3.10",
+        "sqlalchemy==2.0.59",
         "uvicorn==0.57.0",
     ]
     dev_dependencies = pyproject["dependency-groups"]["dev"]
@@ -56,6 +59,7 @@ def test_plt_001_pyproject_pins_python_3_12() -> None:
         "pytest-cov",
         "pyyaml",
         "ruff",
+        "testcontainers",
         "types-pyyaml",
     ]
     python_version = (
