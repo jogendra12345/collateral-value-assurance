@@ -54,6 +54,25 @@ repos:
         language: system
         pass_filenames: false
         files: ^frontend/
+      # SYN-001: the generator checks, only when a commit changes synthetic/.
+      - id: synthetic-ruff-check
+        name: synthetic ruff check
+        entry: uv run --directory synthetic ruff check
+        language: system
+        pass_filenames: false
+        files: ^synthetic/
+      - id: synthetic-ruff-format
+        name: synthetic ruff format --check
+        entry: uv run --directory synthetic ruff format --check
+        language: system
+        pass_filenames: false
+        files: ^synthetic/
+      - id: synthetic-mypy
+        name: synthetic mypy
+        entry: uv run --directory synthetic mypy
+        language: system
+        pass_filenames: false
+        files: ^synthetic/
   # Official gitleaks hook, frozen to the release commit. pre-commit downloads the
   # Go version in language_version (the one in that release's go.mod) and builds
   # gitleaks once, then caches it.

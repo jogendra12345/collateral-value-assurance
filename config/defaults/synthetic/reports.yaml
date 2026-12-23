@@ -1,0 +1,15 @@
+# The properties behind demo reports R1-R8 (specs/synthetic/spec.md SYN-011; CVA-SPEC.md 11.5).
+# G1 writes the reports from these facts. Type, district, firm and planted findings come from
+# the spec. [ASSUMPTION — VERIFY] dates, areas, loans, current firms and deviations.
+# "deviation" is the distance from the district median, or from the configured rate for a
+# type that is not benchmarked. "planted" lists the findings the portfolio data can cause.
+second_valuation_gap: "0.22"       # R6: the report's value above the second valuation
+reports:
+  - {id: R1, property_type: residence, district: Al Waab, firm: V05, valuation_date: 2026-10-18, report_date: 2026-10-21, deviation: "0.04", plot: 640, bua: 520, unit: null, outstanding: 3100000, current: {firm: V05, valuation_date: 2025-12-14, deviation: "0.02"}, previous_same_firm: 1, second: false, planted: [GV-01]}
+  - {id: R2, property_type: residential_unit, district: Lusail, firm: V02, valuation_date: 2026-10-12, report_date: 2026-10-15, deviation: "0.01", plot: null, bua: null, unit: 134, outstanding: 980000, current: {firm: V06, valuation_date: 2026-01-20, deviation: "0.01"}, previous_same_firm: 0, second: false, planted: []}
+  - {id: R3, property_type: residential_unit, district: The Pearl, firm: V03, valuation_date: 2026-09-21, report_date: 2026-09-24, deviation: "0.24", plot: null, bua: null, unit: 168, outstanding: 1900000, current: {firm: V03, valuation_date: 2025-12-15, deviation: "0.20"}, previous_same_firm: 0, second: false, planted: [BM-01]}
+  - {id: R4, property_type: commercial_shop, district: Al Sadd, firm: V07, valuation_date: 2026-09-06, report_date: 2026-09-20, deviation: "0.03", plot: null, bua: 210, unit: null, outstanding: 1700000, current: {firm: V10, valuation_date: 2025-12-21, deviation: "0"}, previous_same_firm: 0, second: false, planted: []}
+  - {id: R5, property_type: vacant_land, district: Al Wakra, firm: V11, valuation_date: 2026-10-05, report_date: 2026-10-08, deviation: "0.03", plot: 9800, bua: null, unit: null, outstanding: 24500000, current: {firm: V04, valuation_date: 2026-02-10, deviation: "0.01"}, previous_same_firm: 0, second: false, planted: [GV-03]}
+  - {id: R6, property_type: commercial_admin_building, district: West Bay, firm: V08, valuation_date: 2026-10-25, report_date: 2026-10-29, deviation: "0.12", plot: 900, bua: 1750, unit: null, outstanding: 14000000, current: {firm: V01, valuation_date: 2026-03-02, deviation: "0.04"}, previous_same_firm: 0, second: true, planted: [VR-02]}
+  - {id: R7, property_type: residential_building, district: Al Rayyan, firm: V01, valuation_date: 2026-11-02, report_date: 2026-11-05, deviation: "0.01", plot: 820, bua: 1900, unit: null, outstanding: 6200000, current: {firm: V12, valuation_date: 2025-12-28, deviation: "0"}, previous_same_firm: 0, second: false, planted: []}
+  - {id: R8, property_type: residential_unit, district: Al Gharrafa, firm: V09, valuation_date: 2026-10-01, report_date: 2026-10-04, deviation: "0", plot: null, bua: null, unit: 118, outstanding: 540000, current: {firm: V04, valuation_date: 2026-01-11, deviation: "0.01"}, previous_same_firm: 0, second: false, planted: []}

@@ -12,6 +12,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import posixpath
 import re
 import subprocess
 import sys
@@ -43,6 +44,8 @@ BANDIT_ARGS = (
     "src",
     "tests",
     "tools",
+    "../synthetic/src",
+    "../synthetic/tests",
     "--severity-level",
     "high",
     "-f",
@@ -57,6 +60,8 @@ SEMGREP_ARGS = (
     "backend/src",
     "backend/tests",
     "backend/tools",
+    "synthetic/src",
+    "synthetic/tests",
     "frontend",
 )
 # The folders of the pinned rules that the gate runs (PLT-014).
@@ -79,7 +84,7 @@ EXPORT_ARGS = (
 )
 PIP_AUDIT_ARGS = ("--require-hashes", "--disable-pip", "--strict", "-f", "json")
 # The locked projects whose dependencies are scanned (PLT-015), from the root.
-LOCKED_PROJECTS = ("backend", ".github/semgrep")
+LOCKED_PROJECTS = ("backend", ".github/semgrep", "synthetic")
 OSV_ARGS = (
     "scan",
     "source",
@@ -87,6 +92,8 @@ OSV_ARGS = (
     "backend/uv.lock",
     "--lockfile",
     ".github/semgrep/uv.lock",
+    "--lockfile",
+    "synthetic/uv.lock",
     "--lockfile",
     "frontend/package-lock.json",
     "--format",
@@ -363,7 +370,7 @@ def bandit_findings(data: object) -> list[Finding]:
     for result in _list(top["results"], "bandit"):
         keys = ("test_id", "filename", "line_number", "issue_severity")
         item = _mapping(result, keys, "bandit")
-        path = "backend/" + _posix(str(item["filename"]))
+        path = posixpath.normpath("backend/" + _posix(str(item["filename"])))
         findings.append(
             Finding(
                 scanner="bandit",

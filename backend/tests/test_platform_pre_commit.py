@@ -30,10 +30,24 @@ FRONTEND_HOOKS = {
         "npm --prefix frontend run typecheck",
     ),
 }
+SYNTHETIC_HOOKS = {
+    "synthetic-ruff-check": (
+        "synthetic ruff check",
+        "uv run --directory synthetic ruff check",
+    ),
+    "synthetic-ruff-format": (
+        "synthetic ruff format --check",
+        "uv run --directory synthetic ruff format --check",
+    ),
+    "synthetic-mypy": (
+        "synthetic mypy",
+        "uv run --directory synthetic mypy",
+    ),
+}
 FRONTEND_PROBE = "frontend/app/probe.ts"
 
 
-def test_plt_007_config_has_exactly_the_backend_and_frontend_hooks() -> None:
+def test_plt_007_config_has_exactly_the_local_hooks() -> None:
     config = yaml.safe_load((REPO_DIR / CONFIG).read_text(encoding="utf-8"))
     local = [repo for repo in config["repos"] if repo["repo"] == "local"]
     assert local == [
@@ -60,6 +74,17 @@ def test_plt_007_config_has_exactly_the_backend_and_frontend_hooks() -> None:
                     "files": "^frontend/",
                 }
                 for hook_id, (name, entry) in FRONTEND_HOOKS.items()
+            ]
+            + [
+                {
+                    "id": hook_id,
+                    "name": name,
+                    "entry": entry,
+                    "language": "system",
+                    "pass_filenames": False,
+                    "files": "^synthetic/",
+                }
+                for hook_id, (name, entry) in SYNTHETIC_HOOKS.items()
             ],
         }
     ]

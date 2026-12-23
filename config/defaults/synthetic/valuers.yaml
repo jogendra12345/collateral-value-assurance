@@ -1,0 +1,118 @@
+# The fictional valuer panel (specs/synthetic/spec.md SYN-008; CVA-SPEC.md 11.3).
+# Every firm name was searched on the web together with "property valuers company"; no
+# result named it. A firm without a recorded check is refused.
+# [ASSUMPTION — VERIFY] defect counts (D-35), panel expiry dates, valuers per firm.
+defects:
+  low: [0, 1]
+  high: [3, 6]
+valuers_per_firm: 3
+valuer_registration_expiry: 2027-12-31
+firms:
+  - code: V01
+    name: Quillmere Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V02
+    name: Tarnovane Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V03
+    name: Oryvance Property Valuers (fictional)
+    deviation_mean: "0.12"
+    deviation_sigma: "0.04"
+    turnaround_days: [6, 6]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V04
+    name: Bexandral Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V05
+    name: Solvintra Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V06
+    name: Hadrivale Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V07
+    name: Mirquell Property Valuers (fictional)
+    deviation_mean: "0.02"
+    deviation_sigma: "0.06"
+    turnaround_days: [14, 25]
+    defects: high
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V08
+    name: Fennoryx Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V09
+    name: Caldrith Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V10
+    name: Ostravine Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V11
+    name: Junivarro Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [7, 7]
+    defects: low
+    panel_expiry: 2026-05-31
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}
+  - code: V12
+    name: Pellandrix Property Valuers (fictional)
+    deviation_mean: "0"
+    deviation_sigma: "0.05"
+    turnaround_days: [5, 10]
+    defects: low
+    panel_expiry: 2027-06-30
+    rics_regulated: true
+    name_check: {searched_on: 2026-12-23, result: no match}

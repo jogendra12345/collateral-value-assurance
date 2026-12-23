@@ -54,6 +54,12 @@ _WCMATCH_GLOBSTAR_REASON = (
     "test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by "
     "the 30-minute job timeout. The fix, wcmatch 13.0, is outside Semgrep's ~=8.3."
 )
+_PILLOW_REASON = (
+    "ImageMath only (a crash in integer division); WeasyPrint needs Pillow, but the "
+    "synthetic data generator opens no images and never loads ImageMath, guarded by "
+    "test_syn_007_pdfs_never_load_the_vulnerable_pillow_module; not in any production "
+    "image. No fixed release on 23 Dec 2026."
+)
 # (pip-audit id, osv-scanner id, package) for .github/semgrep/uv.lock (PLT-015).
 _SEMGREP_LOCK_ADVISORIES = [
     ("CVE-2026-59951", "GHSA-84m7-p3x7-pcfv", "mcp"),
@@ -89,6 +95,20 @@ THE_EXCEPTIONS = [
         for scanner, advisory in (
             ("pip-audit", "CVE-2026-141598"),
             ("osv-scanner", "GHSA-5fhc-4v76-7q52"),
+        )
+    ],
+    *[
+        {
+            "scanner": scanner,
+            "id": advisory,
+            "scope": "pillow",
+            "owner": "US",
+            "reason": _PILLOW_REASON,
+            "expires": dt.date(2027, 1, 22),
+        }
+        for scanner, advisory in (
+            ("pip-audit", "CVE-2026-137940"),
+            ("osv-scanner", "GHSA-rr9w-vmjp-9cg9"),
         )
     ],
 ]

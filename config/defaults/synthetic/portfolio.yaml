@@ -1,0 +1,60 @@
+# The bank's synthetic portfolio (specs/synthetic/spec.md SYN-009, SYN-010; CVA-SPEC.md 11.4).
+# Values without a mark come from CVA-SPEC.md.
+properties: 2000
+groups: 1400
+groups_tolerance: 50               # [ASSUMPTION — VERIFY]
+group_sizes: [2, 2, 2, 3, 3, 4, 5, 6, 8, 15]  # [ASSUMPTION — VERIFY] mix within 2-15
+as_of_date: 2026-11-30             # [ASSUMPTION — VERIFY]
+value_rounding: 1000               # [ASSUMPTION — VERIFY] QAR
+
+# [ASSUMPTION — VERIFY] weights, areas (sqm) and the rates of types that are not benchmarked
+# (QAR per sqm of built-up area at an average district).
+property_types:
+  - {name: residential_unit, weight: 46, plot: null, bua: null, unit: [70, 320], basis: unit, rate: null, approach: market, method: comparison}
+  - {name: residence, weight: 24, plot: [300, 1100], bua: [250, 900], unit: null, basis: plot, rate: null, approach: market, method: comparison}
+  - {name: vacant_land, weight: 10, plot: [350, 1200], bua: null, unit: null, basis: plot, rate: null, approach: market, method: comparison}
+  - {name: residential_building, weight: 9, plot: [450, 1500], bua: [900, 5000], unit: null, basis: bua, rate: 7500, approach: income, method: investment_capitalisation}
+  - {name: commercial_admin_building, weight: 4, plot: [500, 1800], bua: [1000, 7000], unit: null, basis: bua, rate: 10500, approach: income, method: dcf}
+  - {name: commercial_shop, weight: 5, plot: null, bua: [40, 400], unit: null, basis: bua, rate: 14000, approach: income, method: investment_capitalisation}
+  - {name: service_building, weight: 2, plot: [500, 2000], bua: [600, 3000], unit: null, basis: bua, rate: 5500, approach: cost, method: drc}
+
+current:
+  max_age_months: 30
+  older_than_months: 12
+  older_share: "0.08"
+previous:
+  share: "0.30"
+  gap_months: [12, 18]
+  same_firm_chains: 60             # [ASSUMPTION — VERIFY] properties valued 3 times in a row by one firm
+second:
+  share: "0.15"
+  within_days: 45                  # [ASSUMPTION — VERIFY] of the current valuation
+min_history_months: 12
+
+focus_firm:                        # V03, CVA-SPEC.md 11.4
+  code: V03
+  share: "0.10"
+  in_focus: "0.80"                 # [ASSUMPTION — VERIFY] "concentrated in"
+  cells:
+    - {district: The Pearl, property_type: residential_unit}
+    - {district: Lusail, property_type: residential_unit}
+
+concentrated_group_firms: [V02, V05, V09]  # [ASSUMPTION — VERIFY] one GV-02 group each
+min_large_loans_without_second: 10 # [ASSUMPTION — VERIFY] GV-03 cases
+
+loans:                             # [ASSUMPTION — VERIFY] shares and dates
+  outstanding_to_value: ["0.30", "0.80"]
+  origination_to_current: ["0.90", "1.10"]
+  origination_months_before: [1, 60]
+  purposes: [residential, investment_commercial, other_corporate]  # CVA-SPEC.md 9
+  borrower_categories: [qatari, qatari_company, resident, resident_company, non_resident]  # CVA-SPEC.md 9
+
+# The CVA defaults that the demo data is built around (CVA-SPEC.md FR-5-1, FR-5-2, FR-4-5,
+# FR-6-11 to FR-6-13).
+limits:
+  max_consecutive_same_firm: 3
+  group_concentration: "0.80"
+  dual_valuation_threshold_qar: 20000000
+  second_valuation_max_age_months: 12
+  variance: "0.10"
+  deviation: "0.10"

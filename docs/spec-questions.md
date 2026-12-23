@@ -7,6 +7,7 @@ Questions found in CVA-SPEC.md, and how each was decided. Claude Code adds new q
 | # | Question | Raised by | Date | Affects |
 |---|---|---|---|---|
 | Q-13 | Should the database also refuse `Infinity` in `market_transaction.area_source_value`? It has no fixed scale, so it accepts it; the other money, area and rate columns cannot hold it. Suggested: yes, like `NaN` (D-27) | US (tester agent) | 23 Dec 2026 | DB-008, CHG-US-003 |
+| Q-14 | Does GV-02 count borrower groups with only one property? One firm always values 100% of such a group, so as FR-6-12 is written most of the ≈ 1,400 groups would be listed, not only the seeded ones (AC-6-2). Suggested: count only groups with at least two properties | US (CHG-US-004) | 23 Dec 2026 | FR-6-12, AC-6-2, B8. Does not block G3 |
 
 ## Decided
 
@@ -46,6 +47,9 @@ D-1 to D-20 decided on 18 Dec 2026 for CVA-SPEC.md v1.0 (Demo 1), recorded in SP
 | D-30 | Must a rate or an area always have its area basis? (was Q-9) | **US, 23 Dec 2026 (CHG-US-003): a rate on a collateral system `valuation` must. An uploaded report or a `comparable` may leave the basis out, because the report may not state it; such a figure is stored but never compared (BM-NA)** (specs/database/spec.md DB-007, DB-009, ADR-0003) |
 | D-31 | Should `valuation` refuse zero or negative values? (was Q-11) | **US, 23 Dec 2026 (CHG-US-003): on collateral system rows, market value and adopted rate are > 0, and the other values, days and defect count ≥ 0. Uploaded reports keep what the report says, so a wrong figure can be flagged** (specs/database/spec.md DB-007) |
 | D-32 | Must a valuation with status `second` also have `is_second_valuation` true? (was Q-12) | **US, 23 Dec 2026 (CHG-US-003): yes** (specs/database/spec.md DB-007) |
+| D-33 | Which quarters must have ≥ 30 sales per district and type? | **US, 23 Dec 2026 (CHG-US-004): calendar quarters, and only the 19 full ones, Q1 2022 to Q3 2026. Q4 2021 (December only) and Q4 2026 (October and November only) are not checked** (§11.2, specs/synthetic/spec.md SYN-003) |
+| D-34 | Is the ±3% price trend per quarter or in total? | **US, 23 Dec 2026 (CHG-US-004): in total over the last 4 quarters, like the 10–15% fall in The Pearl and Lusail** (§11.2, SYN-004) |
+| D-35 | Which rates and defect counts does the generator use where §11 gave none? | **US, 23 Dec 2026 (CHG-US-004): misspelled districts 0.5% of rows, unknown property labels 0.1%; past defects per valuation 0–1 for low and 3–6 for high (V07). Configuration values marked [ASSUMPTION — VERIFY]** (§11.2, §11.3, SYN-006, SYN-008) |
 
 ## Items to verify (tracked in SPEC §23.2)
 

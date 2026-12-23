@@ -283,6 +283,47 @@ jobs:
       - name: Build
         run: npm run build
 
+  # SYN-001: the generator's checks. The tests run in its container image, which has
+  # the Pango library that the PDFs need, with no network.
+  synthetic:
+    name: synthetic
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: synthetic
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
+        with:
+          version: "0.13.15"
+          enable-cache: false
+          cache-local-path: ${{ runner.temp }}/uv-cache
+
+      - name: Install locked dependencies
+        run: uv sync --locked
+
+      - name: Check the lock file is up to date
+        run: uv lock --check
+
+      - name: ruff check
+        run: uv run ruff check
+
+      - name: ruff format --check
+        run: uv run ruff format --check
+
+      - name: mypy
+        run: uv run mypy
+
+      - name: Build the test image
+        run: docker build --target test --tag cva/synthetic-test:local .
+
+      - name: pytest
+        run: docker run --rm --network none --volume "$GITHUB_WORKSPACE/config:/repo/config:ro" cva/synthetic-test:local
+
   # PLT-020: build every image, scan it with Trivy (vulnerabilities and secrets) and
   # keep a CycloneDX SBOM of each (SEC-61 to SEC-63). Trivy is only the official
   # release binary, checked against the committed checksums: never a Trivy action

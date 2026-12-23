@@ -1,0 +1,133 @@
+# Synthetic market sales (specs/synthetic/spec.md SYN-002 to SYN-006).
+# Values without a mark come from CVA-SPEC.md 11 or docs/data-sources.md.
+# All prices are synthetic and illustrative.
+seed: 7319
+demo_today: 2026-12-01
+period_start: 2021-12-01
+period_end: 2026-11-30
+
+rows: 25000
+rows_tolerance: 500                # [ASSUMPTION — VERIFY] how far "about 25,000" may go
+min_clean_rows_per_quarter: 30
+planned_rows_per_quarter: 34       # [ASSUMPTION — VERIFY] floor before errors and partial sales
+sigma: "0.15"
+
+trend:
+  quarters: 4
+  base_quarter: 2025Q3
+  end_quarter: 2026Q3
+  stable_limit: "0.03"
+  fall_min: "0.10"
+  fall_max: "0.15"
+  quarterly_step_max: "0.003"      # [ASSUMPTION — VERIFY] drift of the stable cells
+  falls:                           # [ASSUMPTION — VERIFY] within the 10-15% of the spec
+    - {district: The Pearl, property_type: residential_unit, fall: "0.13"}
+    - {district: Lusail, property_type: residential_unit, fall: "0.12"}
+
+multi_parcel_share: "0.03"
+parcels_per_transaction: [2, 2, 3] # [ASSUMPTION — VERIFY]
+partial_share: "0.05"
+shares_total: 2400
+min_shares_sold: 240               # [ASSUMPTION — VERIFY]
+value_rounding: 1000               # [ASSUMPTION — VERIFY] QAR
+
+errors:
+  duplicate: "0.01"
+  missing_area: "0.005"
+  zero_value: "0.003"
+  misspelled_district: "0.005"     # [ASSUMPTION — VERIFY] D-35
+  area_outlier: "0.002"
+  unknown_label: "0.001"           # [ASSUMPTION — VERIFY] D-35
+outlier_factor: 10                 # [ASSUMPTION — VERIFY]
+unknown_labels: [Farm House, Marina Berth, Storage Yard]  # [ASSUMPTION — VERIFY] invented on purpose
+
+# The names are the 8 municipalities of CVA-SPEC.md 10.2. Bulletin names seen in the
+# real bulletin, except Al Shahaniya. [ASSUMPTION — VERIFY] for that one.
+municipalities:
+  - {name: Doha, bulletin_name: Doha Municipality}
+  - {name: Al Rayyan, bulletin_name: Al Rayyan Municipality}
+  - {name: Umm Salal, bulletin_name: Umm Slal Municipality}
+  - {name: Al Wakrah, bulletin_name: Al Wakra Municipality}
+  - {name: Al Daayen, bulletin_name: Al Daayen Municipality}
+  - {name: Al Khor and Al Thakhira, bulletin_name: Al Khor and Al Thakhira Municipality}
+  - {name: Al Shamal, bulletin_name: Al Shamal Municipality}
+  - {name: Al Shahaniya, bulletin_name: Al Shahaniya Municipality}
+
+# [ASSUMPTION — VERIFY] every municipality mapping, bulletin name, misspelling, weight and
+# median rate (QAR per sqm, on the type's basis) below. "weight" is the district's share of
+# the rows above the floor.
+districts:
+  - name: West Bay
+    municipality: Doha
+    bulletin_name: West Bay
+    misspellings: [West Bey, Westbay]
+    weight: 3
+    rates: {vacant_land: 14000, residence: 12500, residential_unit: 13500, residential_building: 15000, commercial_admin_building: 21000}
+  - name: The Pearl
+    municipality: Doha
+    bulletin_name: The Pearl Island
+    misspellings: [The Perl Island, Pearl Iland]
+    weight: 6
+    rates: {vacant_land: 15000, residence: 16000, residential_unit: 15500, residential_building: 17000, commercial_admin_building: 20000}
+  - name: Lusail
+    municipality: Al Daayen
+    bulletin_name: Lusail 69
+    misspellings: [Lusial 69, Lusayl 69]
+    weight: 6
+    rates: {vacant_land: 9500, residence: 10500, residential_unit: 12500, residential_building: 13000, commercial_admin_building: 16000}
+  - name: Al Sadd
+    municipality: Doha
+    bulletin_name: Al Sadd
+    misspellings: [Al Sad, Al Saad]
+    weight: 3
+    rates: {vacant_land: 9000, residence: 8800, residential_unit: 9200, residential_building: 11000, commercial_admin_building: 14000}
+  - name: Al Waab
+    municipality: Al Rayyan
+    bulletin_name: Al Waab
+    misspellings: [Al Wab, Al Waabb]
+    weight: 3
+    rates: {vacant_land: 6200, residence: 8200, residential_unit: 8000, residential_building: 9500, commercial_admin_building: 11000}
+  - name: Msheireb
+    municipality: Doha
+    bulletin_name: Msheireb
+    misspellings: [Mshireb, Musheireb]
+    weight: 2
+    rates: {vacant_land: 13000, residence: 12000, residential_unit: 14000, residential_building: 15500, commercial_admin_building: 19000}
+  - name: Al Wakra
+    municipality: Al Wakrah
+    bulletin_name: Al Wakra
+    misspellings: [Al Wakraa, Al Wakrra]
+    weight: 5
+    rates: {vacant_land: 3600, residence: 5200, residential_unit: 6500, residential_building: 7000, commercial_admin_building: 8500}
+  - name: Al Rayyan
+    municipality: Al Rayyan
+    bulletin_name: Al Rayyan
+    misspellings: [Al Rayan, Al Rayyaan]
+    weight: 5
+    rates: {vacant_land: 4100, residence: 5800, residential_unit: 6800, residential_building: 7500, commercial_admin_building: 9000}
+  - name: Al Gharrafa
+    municipality: Al Rayyan
+    bulletin_name: Al Gharrafa
+    misspellings: [Al Gharafa, Al Garrafa]
+    weight: 4
+    rates: {vacant_land: 4600, residence: 6400, residential_unit: 7200, residential_building: 8000, commercial_admin_building: 9800}
+  - name: Umm Salal
+    municipality: Umm Salal
+    bulletin_name: Umm Slal
+    misspellings: [Um Slal, Umm Sllal]
+    weight: 3
+    rates: {vacant_land: 3300, residence: 4900, residential_unit: 6000, residential_building: 6500, commercial_admin_building: 7800}
+
+# Labels seen in the real bulletin (docs/data-sources.md). Their link to our types, the area
+# ranges (sqm) and the weights are [ASSUMPTION — VERIFY].
+property_types:
+  - {name: vacant_land, table: 1, basis: plot, benchmark: true, weight: 3, area: [350, 1200], labels: [Empty Land], planning: [Private Residential - Buildings]}
+  - {name: residence, table: 1, basis: plot, benchmark: true, weight: 4, area: [300, 1100], labels: [House, Dual Villa, Ground-floor villa], planning: [Private Residential - Buildings]}
+  - {name: residential_unit, table: 2, basis: unit, benchmark: true, weight: 5, area: [70, 320], labels: [Residential Unit], planning: []}
+  - {name: residential_building, table: 1, basis: plot, benchmark: false, weight: 5, area: [450, 1500], labels: [Residential Buildings, Residential Complex], planning: [Investment Residential - Buildings]}
+  - {name: commercial_admin_building, table: 1, basis: plot, benchmark: false, weight: 3, area: [500, 1800], labels: [Commercial Building], planning: [Commercial]}
+
+# Columns whose numbers carry a comma in the checked bulletin; the others do not.
+comma_columns:
+  table_1: [Number Of Shares (2400), Share Value, Property Value]
+  table_2: [Price Per Square Meter, Property Value]

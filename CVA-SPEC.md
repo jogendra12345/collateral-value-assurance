@@ -417,14 +417,14 @@ Municipalities: the 8 in §10.2. Demo districts (10): West Bay, The Pearl, Lusai
 ### 11.2 Market transactions (MX-1)
 | Attribute | Spec |
 |---|---|
-| Volume | ≈ 25,000 rows over the 60 months to 30 Nov 2026. 60 months so every historical valuation has ≥ 12 months of market evidence before it; volume so that every applicable (district, type) cell has ≥ 30 transactions per quarter — the generator asserts this |
+| Volume | ≈ 25,000 rows over the 60 months to 30 Nov 2026. 60 months so every historical valuation has ≥ 12 months of market evidence before it; volume so that every applicable (district, type) cell has ≥ 30 transactions in every full calendar quarter (Q1 2022 to Q3 2026; not the incomplete Q4 2021 and Q4 2026, D-33) — the generator asserts this |
 | Distribution | Log-normal around a synthetic median rate per (district, type, basis), σ ≈ 0.15 |
-| Trends | Quarterly drift per (district, type). **The Pearl and Lusail `residential_unit` decline 10–15% over the last 4 quarters**; all others flat or within ±3% |
-| DQ issues | ≈ 1% duplicates, ≈ 0.5% missing area, ≈ 0.3% zero value, spelling variants, ≈ 0.2% area outliers, rare unknown labels |
+| Trends | Quarterly drift per (district, type). **The Pearl and Lusail `residential_unit` decline 10–15% over the last 4 quarters**; all others flat or within ±3% in total over the same 4 quarters, not per quarter (D-34) |
+| DQ issues | ≈ 1% duplicates, ≈ 0.5% missing area, ≈ 0.3% zero value, ≈ 0.5% district spelling variants (D-35), ≈ 0.2% area outliers, ≈ 0.1% unknown labels (D-35) |
 | Bulletin shape | Real layout (§10.3): two tables per week; ≈ 3% of transactions cover several parcels (same transaction number); ≈ 5% of table-1 sales are partial share sales (shares sold < 2,400), so the D-20 exclusion is exercised |
 
 ### 11.3 Valuer panel (MX-5): 12 fictional firms
-Names clearly fictional; each checked against a web search for collisions with real firms.
+Names clearly fictional; each checked against a web search for collisions with real firms. Historic defects per valuation: Low = 0–1, High = 3–6 (**[ASSUMPTION — VERIFY]**, D-35).
 
 | Code | Profile | Deviation vs market median | Turnaround (days) | Historic defects |
 |---|---|---|---|---|

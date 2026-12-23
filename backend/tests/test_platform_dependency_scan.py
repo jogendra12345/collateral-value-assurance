@@ -18,9 +18,14 @@ from test_platform_ci import _uses, _workflow, download_timeout, download_urls
 from test_platform_sast import _except_all, _gate, _probe_root
 
 # Each locked project gets a pin with published advisories, so a test sees both
-# locks scanned: jinja2 2.10 in backend/, requests 2.19.1 in .github/semgrep/.
+# locks scanned: jinja2 2.10 in backend/, requests 2.19.1 in .github/semgrep/,
+# mistune 0.8.4 in synthetic/.
 SEMGREP_DIR = REPO_DIR / ".github" / "semgrep"
-PROBE_PINS = {"backend": "jinja2==2.10", ".github/semgrep": "requests==2.19.1"}
+PROBE_PINS = {
+    "backend": "jinja2==2.10",
+    ".github/semgrep": "requests==2.19.1",
+    "synthetic": "mistune==0.8.4",
+}
 # The npm lock gets lodash 4.17.15, which has published advisories; it is a
 # hand-written lock file, never installed.
 NPM_PROBE_LOCK = """{
@@ -37,7 +42,12 @@ NPM_PROBE_LOCK = """{
   }
 }
 """
-LOCKFILES = ["backend/uv.lock", ".github/semgrep/uv.lock", "frontend/package-lock.json"]
+LOCKFILES = [
+    "backend/uv.lock",
+    ".github/semgrep/uv.lock",
+    "synthetic/uv.lock",
+    "frontend/package-lock.json",
+]
 
 
 def _probe_project(pin: str) -> str:
@@ -130,7 +140,7 @@ def _vulnerable_root(tmp_path_factory: pytest.TempPathFactory) -> Path:
 
 @pytest.fixture
 def vulnerable_root(_vulnerable_root: Path, online: None) -> Path:
-    """A temporary root whose two locks hold PROBE_PINS, with no exceptions."""
+    """A temporary root whose three locks hold PROBE_PINS, with no exceptions."""
     (_vulnerable_root / "config" / "security-exceptions.yaml").write_text(
         "exceptions: []\n", encoding="utf-8"
     )
@@ -302,6 +312,7 @@ def test_plt_015_pip_audit_gate_catches_a_vulnerable_pin(
     assert "blocking: pip-audit " in output
     assert " jinja2==2.10" in output
     assert " requests==2.19.1" in output
+    assert " mistune==0.8.4" in output
     _except_all(vulnerable_root, output)
     code, output = _gate(capsys, *args)
     assert code == 0, output
@@ -323,6 +334,7 @@ def test_plt_015_osv_scanner_gate_catches_a_vulnerable_pin(
     assert "blocking: osv-scanner " in output
     assert " jinja2==2.10" in output
     assert " requests==2.19.1" in output
+    assert " mistune==0.8.4" in output
     assert " lodash==4.17.15" in output
     _except_all(vulnerable_root, output)
     code, output = _gate(capsys, *args)
@@ -363,15 +375,19 @@ def test_plt_015_osv_scanner_gate_passes_on_the_current_lock(
 
 
 def test_plt_015_scans_exactly_the_locks() -> None:
-    """pip-audit reads the two uv.lock files; OSV-Scanner also the npm lock."""
-    assert security_gate.LOCKED_PROJECTS == ("backend", ".github/semgrep")
+    """pip-audit reads the three uv.lock files; OSV-Scanner also the npm lock."""
+    assert security_gate.LOCKED_PROJECTS == (
+        "backend",
+        ".github/semgrep",
+        "synthetic",
+    )
     lockfiles = [
         security_gate.OSV_ARGS[i + 1]
         for i, arg in enumerate(security_gate.OSV_ARGS)
         if arg == "--lockfile"
     ]
     assert lockfiles == LOCKFILES
-    assert lockfiles[:2] == [f"{p}/uv.lock" for p in security_gate.LOCKED_PROJECTS]
+    assert lockfiles[:3] == [f"{p}/uv.lock" for p in security_gate.LOCKED_PROJECTS]
 
 
 def test_plt_015_missing_semgrep_lock_fails_the_pip_audit_gate(

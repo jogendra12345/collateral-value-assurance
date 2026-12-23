@@ -27,6 +27,12 @@ check:
 	$(UV) pytest
 	$(UV) coverage report --include="src/cva/domain/*,src/cva/application/*" --fail-under=90
 	$(UV) coverage report --include="tools/security_gate.py,tools/verified_binary.py" --fail-under=90
+	uv sync --locked --directory synthetic
+	uv lock --check --directory synthetic
+	uv run --directory synthetic ruff check
+	uv run --directory synthetic ruff format --check
+	uv run --directory synthetic mypy
+	uv run --directory synthetic pytest -m "not pdf"
 	npm ci --prefix frontend
 	npm run lint --prefix frontend
 	npm run format:check --prefix frontend

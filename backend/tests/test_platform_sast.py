@@ -80,6 +80,8 @@ def _probe_root(tmp_path: Path, files: dict[str, str]) -> Path:
     """A temporary root with the scanned folders, no exceptions and `files`."""
     for folder in ("src", "tests", "tools"):
         (tmp_path / "backend" / folder).mkdir(parents=True)
+    for folder in ("src", "tests"):
+        (tmp_path / "synthetic" / folder).mkdir(parents=True)
     (tmp_path / "frontend").mkdir()
     (tmp_path / "config" / "defaults").mkdir(parents=True)
     (tmp_path / "config" / "defaults" / "security-gate.yaml").write_text(
@@ -142,6 +144,8 @@ def test_plt_014_bandit_command_matches_the_spec() -> None:
         "src",
         "tests",
         "tools",
+        "../synthetic/src",
+        "../synthetic/tests",
         "--severity-level",
         "high",
         "-f",
@@ -178,6 +182,8 @@ def test_plt_014_semgrep_command_and_rules_commit_match_the_spec() -> None:
         "backend/src",
         "backend/tests",
         "backend/tools",
+        "synthetic/src",
+        "synthetic/tests",
         "frontend",
     )
     assert security_gate.SEMGREP_RULE_FOLDERS == RULE_FOLDERS

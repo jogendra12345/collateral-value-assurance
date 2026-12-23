@@ -1,0 +1,62 @@
+[project]
+name = "synthetic"
+version = "0.0.0"
+description = "Synthetic data generator for the CVA demo (specs/synthetic/spec.md)"
+requires-python = "==3.12.*"
+dependencies = [
+    "pydantic>=2.12",
+    "pyyaml>=6.0.3",
+    "weasyprint>=66",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.14"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.140",
+    "mypy==2.5.0",
+    "pypdfium2>=5",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff==0.17.8",
+    "types-pyyaml>=6.0.12",
+]
+
+[tool.uv]
+# SEC-60: only releases at least 7 days old when the lock was made.
+exclude-newer = "2026-12-16T00:00:00Z"
+# The versions backend/uv.lock already uses.
+exclude-newer-package = { mypy = "2026-12-17T00:00:00Z", ruff = "2026-12-18T00:00:00Z" }
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "C90"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["synthetic"]
+
+[[tool.mypy.overrides]]
+module = ["weasyprint.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = ["--strict-markers"]
+markers = ["pdf: renders PDFs, needs Pango; run in the synthetic container image"]
+
+[tool.coverage.run]
+source_pkgs = ["synthetic"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+precision = 2

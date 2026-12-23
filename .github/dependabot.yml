@@ -21,6 +21,15 @@ updates:
     labels:
       - "no-spec-change"
       - "dependencies"
+  - package-ecosystem: "uv"
+    directory: "/synthetic"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    labels:
+      - "no-spec-change"
+      - "dependencies"
   - package-ecosystem: "npm"
     directory: "/frontend"
     schedule:
@@ -35,6 +44,19 @@ updates:
   # gets no major versions (product owner, 22 Dec 2026).
   - package-ecosystem: "docker"
     directory: "/backend"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "python"
+        versions: [">= 3.13"]
+      - dependency-name: "*astral-sh/uv"
+    labels:
+      - "no-spec-change"
+      - "dependencies"
+  - package-ecosystem: "docker"
+    directory: "/synthetic"
     schedule:
       interval: "weekly"
     cooldown:

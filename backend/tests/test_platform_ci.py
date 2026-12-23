@@ -268,8 +268,48 @@ def test_plt_009_workflow_triggers_and_permissions() -> None:
         "sast",
         "dependency-scan",
         "frontend",
+        "synthetic",
         "images",
     }
+
+
+SYNTHETIC_JOB = {
+    "name": "synthetic",
+    "runs-on": "ubuntu-latest",
+    "timeout-minutes": 30,
+    "defaults": {"run": {"working-directory": "synthetic"}},
+    "steps": [
+        {"name": "Check out the repository", "uses": _uses("actions/checkout")},
+        {
+            "name": "Install uv",
+            "uses": _uses("astral-sh/setup-uv"),
+            "with": {
+                "version": "0.13.15",
+                "enable-cache": False,
+                "cache-local-path": "${{ runner.temp }}/uv-cache",
+            },
+        },
+        {"name": "Install locked dependencies", "run": "uv sync --locked"},
+        {"name": "Check the lock file is up to date", "run": "uv lock --check"},
+        {"name": "ruff check", "run": "uv run ruff check"},
+        {"name": "ruff format --check", "run": "uv run ruff format --check"},
+        {"name": "mypy", "run": "uv run mypy"},
+        {
+            "name": "Build the test image",
+            "run": "docker build --target test --tag cva/synthetic-test:local .",
+        },
+        {
+            "name": "pytest",
+            "run": "docker run --rm --network none "
+            '--volume "$GITHUB_WORKSPACE/config:/repo/config:ro" '
+            "cva/synthetic-test:local",
+        },
+    ],
+}
+
+
+def test_syn_001_synthetic_job_matches_the_spec() -> None:
+    assert _workflow()["jobs"]["synthetic"] == SYNTHETIC_JOB
 
 
 def test_fe_008_frontend_job_matches_the_spec() -> None:
