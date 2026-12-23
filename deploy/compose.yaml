@@ -1,7 +1,14 @@
-# PLT-018: the stack as it exists today (ADR-0007). Started by `make up`.
-# Secrets reach containers only as files (PLT-016). Host ports are for dev only and
-# bound to 127.0.0.1 (SEC-29; closed outside dev in F1e-4b).
+# PLT-018: the stack as it exists today (ADR-0018). Started by `make up`.
+# Secrets reach containers only as files (PLT-016). Every service is on the
+# `internal` network with no route out (PLT-021); only egress-proxy also reaches
+# the outside, and only proxy publishes a host port, on 127.0.0.1 (PLT-023,
+# SEC-29). Every service is hardened (PLT-022); the limits are a starting size.
 name: cva
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
 
 services:
   api:
@@ -10,13 +17,19 @@ services:
     image: cva/api:local
     command: ["python", "-m", "cva.interfaces.http"]
     environment:
-      APP_ENV: dev
+      APP_ENV: ${APP_ENV:-dev}
       CVA_SECRETS_DIR: /run/secrets
       CVA_REQUIRED_SECRETS: app_secret_key
+      HTTPS_PROXY: http://egress-proxy:3128
+      NO_PROXY: localhost,127.0.0.1,api,web,egress-proxy,proxy
     secrets:
       - app_secret_key
-    ports:
-      - "127.0.0.1:8000:8000"
+    networks: [internal]
+    <<: *hardened
+    tmpfs: [/tmp]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "python", "-c", "import sys, urllib.request; sys.exit(urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status != 200)"]
       interval: 5s
@@ -32,14 +45,77 @@ services:
       NEXT_TELEMETRY_DISABLED: "1"
       HOSTNAME: 0.0.0.0
       PORT: "3000"
-    ports:
-      - "127.0.0.1:3000:3000"
+    networks: [internal]
+    <<: *hardened
+    tmpfs: [/tmp, /app/.next/cache]
+    cpus: 1.0
+    mem_limit: 512m
+    pids_limit: 256
     healthcheck:
       test: ["CMD", "/usr/local/bin/node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
       interval: 5s
       timeout: 5s
       retries: 12
       start_period: 10s
+
+  egress-proxy:
+    build:
+      context: ./egress-proxy
+    image: cva/egress-proxy:local
+    configs:
+      - source: egress_allow_list
+        target: /etc/squid/allow-list.txt
+    networks: [internal, outbound]
+    <<: *hardened
+    tmpfs: [/var/spool/squid, /var/log/squid, /run, /tmp]
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3128"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  proxy:
+    build:
+      context: ./proxy
+    image: cva/proxy:local
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks: [internal, edge]
+    <<: *hardened
+    tmpfs: [/tmp]
+    cpus: 0.5
+    mem_limit: 256m
+    pids_limit: 128
+    healthcheck:
+      # A real request: a 2xx or 3xx status line, not only an open port.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET / HTTP/1.0\\r\\n\\r\\n' >&3 && head -c 12 <&3 | grep -qE '^HTTP/1\\.[01] [23][0-9][0-9]'"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+networks:
+  internal:
+    internal: true
+  outbound: {}
+  edge:
+    # No address translation: on Docker Engine for Linux proxy has no way out,
+    # while its published port works. Docker Desktop does not enforce it (D-24).
+    driver_opts:
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+
+configs:
+  egress_allow_list:
+    file: ../config/defaults/egress-allow-list.txt
 
 secrets:
   app_secret_key:

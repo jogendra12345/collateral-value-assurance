@@ -37,7 +37,7 @@ These replace the matching universal rules in coding-standards.md for this proje
 | Job queue / scheduler | Celery + Redis, JSON serializer only; Celery beat (single instance) | 0004 |
 | Object storage | SeaweedFS through the S3 API only | 0005 |
 | Frontend | Next.js (App Router), TypeScript strict, Tailwind, shadcn/ui, Recharts | 0006 |
-| Deployment | Docker Compose (profiles `av`, `observability`, `local-llm`); Rancher Desktop (`dockerd`) on the Windows demo machine; nginx (`proxy`); Squid (`egress-proxy`); mkcert TLS | 0007 |
+| Deployment | Docker Compose v2 (profiles `av`, `observability`, `local-llm`); Docker only: Docker Desktop on developer laptops and demos from them (within its licence; WSL 2 on Windows), Docker Engine on Linux inside the bank and in CI; secrets as Compose secret files from `make secrets`; nginx (`proxy`); Squid (`egress-proxy`); mkcert TLS | 0018 |
 | PDF and OCR | pypdfium2 (text, word boxes, rendering); pikepdf (structural checks); Tesseract `eng`+`ara` via pytesseract; rapidfuzz `token_set_ratio` | 0008 |
 | LLM | Own `LLMProvider` port; `openai_compatible` adapter for the Gemini API free tier (demo) and Ollama (local / bank-hosted); replay and fake providers | 0009 |
 | Statistics | Own Decimal statistics module in `domain/` (standard library only) | 0010 |
@@ -55,7 +55,7 @@ These replace the matching universal rules in coding-standards.md for this proje
 All components are free to use (product-owner constraint). GPL/AGPL software is used only unmodified as separate services: Redis, Squid and ClamAV.
 
 ## Layout and boundaries
-**Layout:** a monorepo (ADR-0007) containing:
+**Layout:** a monorepo (ADR-0018) containing:
 - `backend/src/cva/{domain,application,ports,adapters,interfaces}`, `backend/migrations/`, `backend/tests/`
 - `frontend/`
 - `sim_external/`

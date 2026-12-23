@@ -1,5 +1,5 @@
 # ADR-0007: Deployment and repository layout
-Status: Accepted        Date: 2026-12-18
+Status: Superseded by ADR-0018        Date: 2026-12-18
 ## Context
 CVA-SPEC.md §8.5 requires deployment to be decided by ADR. The deployment must:
 - run on one demo laptop
