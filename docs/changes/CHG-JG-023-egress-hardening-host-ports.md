@@ -39,7 +39,7 @@ During the build (22 Dec 2026): `nginx:1.30.9-alpine-slim` failed the gate (9 hi
 - [x] `NO_PROXY` on `api`, tested with a real request (PLT-021); `make up` prints the proxy address (PLT-018)
 - [x] CI proof step: `proxy` has no way out on Linux Docker Engine (PLT-009 steps 14 to 16, D-24)
 - [x] Reviewer findings fixed: nginx error log at `crit` (no request paths), Linux claim narrowed (D-24), PLT-009 "Checked by" wording, stale PLT-020 text, Squid listening wording, real `NO_PROXY` request, change log
-- [ ] Owner: watch the first CI run's step 15 (`proxy` has no way out); if it fails on Linux, stop and decide
+- [x] Owner: watch the first CI run's step 15 (`proxy` has no way out); if it fails on Linux, stop and decide
 - [ ] Owner: check the first Dependabot run against the `ignore` rules (tag suffixes are not documented)
 - [ ] When ADR-0018 is next superseded, record the D-24 gap in it (build-order.md, F2)
 ## Proof          tests run, pull request link
@@ -49,5 +49,5 @@ During the build (22 Dec 2026): `nginx:1.30.9-alpine-slim` failed the gate (9 hi
 - `make security`: exit 0; four images built and scanned, 0 blocking (886 findings without a fix or below high); Semgrep and Bandit found nothing new; only the 13 existing exceptions.
 - Container tests (stack up through `make up`): egress test (direct connection and outside DNS fail; allow-listed tunnel 200; other host and plain HTTP 403; log without path or query), `NO_PROXY` real request, `docker inspect` hardening of all four containers, read-only root, start page only through `127.0.0.1:8080`, ports 3000 and 8000 closed on the host.
 - Estimate: paused (F1)
-- Pull request: #30
+- Pull request: #30 (merged)
 ## Review         (added by /explain-diff when a human review is done)
