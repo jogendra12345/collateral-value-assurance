@@ -47,6 +47,13 @@ _WCMATCH_REASON = (
     "test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by "
     "the 30-minute job timeout. The fix, wcmatch 11.2, is outside Semgrep's ~=8.3."
 )
+_WCMATCH_GLOBSTAR_REASON = (
+    "Slowdown only, for a pattern with three or more `**`; Semgrep adds at most two "
+    "to the rules' path patterns, which have at most one `*` at commit 42b26ef "
+    "(worst case ~2 ms), guarded by "
+    "test_plt_014_pinned_rules_path_patterns_have_at_most_one_star, and capped by "
+    "the 30-minute job timeout. The fix, wcmatch 13.0, is outside Semgrep's ~=8.3."
+)
 # (pip-audit id, osv-scanner id, package) for .github/semgrep/uv.lock (PLT-015).
 _SEMGREP_LOCK_ADVISORIES = [
     ("CVE-2026-59951", "GHSA-84m7-p3x7-pcfv", "mcp"),
@@ -69,6 +76,20 @@ THE_EXCEPTIONS = [
         }
         for scanner, column in (("pip-audit", 0), ("osv-scanner", 1))
         for *ids, package in _SEMGREP_LOCK_ADVISORIES
+    ],
+    *[
+        {
+            "scanner": scanner,
+            "id": advisory,
+            "scope": "wcmatch",
+            "owner": "US",
+            "reason": _WCMATCH_GLOBSTAR_REASON,
+            "expires": dt.date(2027, 1, 21),
+        }
+        for scanner, advisory in (
+            ("pip-audit", "CVE-2026-141598"),
+            ("osv-scanner", "GHSA-5fhc-4v76-7q52"),
+        )
     ],
 ]
 # Bandit's and Semgrep's suppression comments, in any spacing or case (PLT-013).
@@ -162,6 +183,7 @@ def test_plt_013_real_exceptions_file_holds_exactly_these_entries() -> None:
 def test_plt_013_wcmatch_reason_names_its_existing_guard_test() -> None:
     guard = "test_plt_014_pinned_rules_path_patterns_have_at_most_one_star"
     assert guard in _WCMATCH_REASON
+    assert guard in _WCMATCH_GLOBSTAR_REASON
     assert callable(getattr(test_platform_sast, guard, None))
 
 
