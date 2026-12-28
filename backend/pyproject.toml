@@ -5,7 +5,7 @@ description = "Collateral Value Assurance backend (CVA-SPEC v1.0, Demo 1)"
 requires-python = "==3.12.*"
 dependencies = [
     "alembic==1.20.1",
-    "fastapi==0.168.1",
+    "fastapi==0.168.3",
     "prometheus-client==0.27.0",
     "psycopg[binary]==3.3.10",
     "pydantic==2.14.4",
