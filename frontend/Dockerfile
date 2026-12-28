@@ -1,6 +1,6 @@
 # PLT-018: the frontend image. Built with Node.js 26.15.0 (FE-002) from the lock
 # file only (FE-003); run on distroless with the same Node.js binary, as non-root.
-FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS build
+FROM node:26.15.1-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS build
 ENV NEXT_TELEMETRY_DISABLED=1
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
